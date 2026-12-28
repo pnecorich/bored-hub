@@ -35,6 +35,7 @@ let toastTimer = null;
 // Double-back state
 let lastHomeBack = 0;
 let lastModBack = 0;
+let guardArmed = false;
 let allowExit = false;
 
 function showToast(msg, duration = 2200) {
@@ -74,10 +75,19 @@ function updateStorageSize() {
   sysStorage.textContent = `${(bytes / 1024).toFixed(1)} KB`;
 }
 
+function armGuard() {
+  if (guardArmed || allowExit) return;
+  guardArmed = true;
+  if (location.hash !== '#hub' && location.hash !== '#play') {
+    history.pushState({ bh: 'hub' }, '', '#hub');
+  }
+}
+
 function setupBackGuard() {
-  // Selalu siapkan 1 state dasar + 1 state penjaga agar Back tidak langsung keluar app
-  history.replaceState({ bh: 'base' }, '');
-  history.pushState({ bh: 'guard' }, '');
+  // Wajib: Chrome Android hanya mengizinkan pushState efektif setelah ada interaksi pengguna
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(evt => {
+    window.addEventListener(evt, armGuard, { once: true, passive: true });
+  });
 
   window.addEventListener('popstate', () => {
     if (allowExit) return;
@@ -87,26 +97,26 @@ function setupBackGuard() {
 
     if (isViewerOpen) {
       if (now - lastModBack < 2200) {
-        // Back ke-2 saat main: tutup modul & tetap di dashboard
+        // Back ke-2 saat main: tutup modul & kembali ke dashboard
         lastModBack = 0;
         lastHomeBack = 0;
         closeModule(true);
-        history.pushState({ bh: 'guard' }, '');
+        history.pushState({ bh: 'hub' }, '', '#hub');
       } else {
-        // Back ke-1 saat main: tampilkan konfirmasi & tahan di modul
+        // Back ke-1 saat main: tahan di modul & tampilkan konfirmasi
         lastModBack = now;
-        history.pushState({ bh: 'module' }, '');
+        history.pushState({ bh: 'play' }, '', '#play');
         showToast('Tekan sekali lagi untuk kembali', 2200);
       }
     } else {
       if (now - lastHomeBack < 2200) {
-        // Back ke-2 saat di dashboard: keluar app
+        // Back ke-2 saat di dashboard: benar-benar keluar app
         allowExit = true;
-        history.back();
+        history.go(-1);
       } else {
-        // Back ke-1 saat di dashboard: tampilkan konfirmasi & tahan di dashboard
+        // Back ke-1 saat di dashboard: tahan di dashboard & tampilkan konfirmasi
         lastHomeBack = now;
-        history.pushState({ bh: 'guard' }, '');
+        history.pushState({ bh: 'hub' }, '', '#hub');
         showToast('Tekan sekali lagi untuk keluar', 2200);
       }
     }
@@ -232,6 +242,7 @@ function renderGrid() {
 }
 
 async function openModule(mod, code = 'MOD') {
+  armGuard();
   saveRecent(mod.id);
   lastModBack = 0;
   lastHomeBack = 0;
@@ -242,8 +253,7 @@ async function openModule(mod, code = 'MOD') {
   viewerEl.classList.remove('hidden');
   viewerEl.setAttribute('aria-hidden', 'false');
 
-  // Dorong state modul tanpa menumpuk guard berlebih
-  history.pushState({ bh: 'module', id: mod.id }, '');
+  history.pushState({ bh: 'play', id: mod.id }, '', '#play');
 
   try {
     const imported = await import(mod.file);
@@ -265,7 +275,7 @@ function closeModule(fromPopState = false) {
   viewerEl.setAttribute('aria-hidden', 'true');
   containerEl.innerHTML = '';
 
-  if (!fromPopState && history.state && history.state.bh === 'module') {
+  if (!fromPopState && location.hash === '#play') {
     history.back();
   }
 }
