@@ -117,15 +117,17 @@ export default {
     container.innerHTML = `
       <style>
         .cd-wrap {
-          display: flex; flex-direction: column; align-items: center;
-          gap: 10px; width: 100%; max-width: 720px; margin: 0 auto;
+          display: flex; flex-direction: column;
+          gap: 10px; width: 100%; max-width: 780px; margin: 0 auto;
+          height: calc(100dvh - 86px);
+          min-height: 520px;
           user-select: none; touch-action: none;
         }
         .cd-hud {
           width: 100%; display: grid; grid-template-columns: 1.25fr repeat(3, 1fr) auto;
           gap: 6px; background: var(--surface); border: 2px solid var(--border);
           padding: 8px 10px; text-align: center; box-shadow: 3px 3px 0 #000;
-          align-items: center;
+          align-items: center; flex-shrink: 0;
         }
         .cd-lbl {
           font-family: ui-monospace, monospace; font-size: 0.58rem;
@@ -140,43 +142,48 @@ export default {
         }
         .cd-mute {
           background: var(--card); border: 2px solid var(--border);
-          color: var(--text); font-size: 1rem; width: 36px; height: 34px;
+          color: var(--text); font-size: 1rem; width: 38px; height: 34px;
           cursor: pointer; display: grid; place-items: center;
         }
         .cd-mute:active { transform: translate(1px, 1px); }
 
         .cd-stage {
-          position: relative; width: 100%; aspect-ratio: 16 / 9;
-          max-height: 54dvh; border: 2px solid var(--border-strong);
+          position: relative; width: 100%;
+          flex: 1 1 auto;
+          min-height: 360px;
+          border: 2px solid var(--border-strong);
           box-shadow: 5px 5px 0 #000; overflow: hidden; background: #0f172a;
         }
         #cd-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 
         .cd-overlay {
-          position: absolute; inset: 0; background: rgba(8, 11, 18, 0.86);
+          position: absolute; inset: 0; background: rgba(8, 11, 18, 0.88);
           display: flex; flex-direction: column; align-items: center;
-          justify-content: center; gap: 10px; padding: 16px; text-align: center;
+          justify-content: center; gap: 14px; padding: 20px 16px; text-align: center;
+          overflow-y: auto;
         }
         .cd-overlay.hidden { display: none; }
         .cd-overlay h3 {
-          font-size: clamp(1.3rem, 4vw, 1.9rem); font-weight: 900;
+          font-size: clamp(1.35rem, 5vw, 2rem); font-weight: 900;
           letter-spacing: 1.2px; color: #f97316;
           text-shadow: 3px 3px 0 #000;
         }
         .cd-overlay p {
-          font-size: 0.8rem; color: #cbd5e1; max-width: 400px; line-height: 1.45;
+          font-size: 0.86rem; color: #cbd5e1; max-width: 380px; line-height: 1.5;
         }
         .cd-legend {
-          display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
-          font-family: ui-monospace, monospace; font-size: 0.72rem; font-weight: 800;
+          display: flex; gap: 10px 14px; flex-wrap: wrap; justify-content: center;
+          font-family: ui-monospace, monospace; font-size: 0.76rem; font-weight: 800;
+          padding: 8px 12px; background: rgba(15, 23, 42, 0.85);
+          border: 1.5px solid var(--border);
         }
         .cd-leg-ok { color: #facc15; }
         .cd-leg-bad { color: #f43f5e; }
         .cd-diff-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
         .cd-diff-btn {
-          padding: 7px 14px; background: var(--card); color: var(--muted);
+          padding: 9px 14px; background: var(--card); color: var(--muted);
           border: 2px solid var(--border); font-family: ui-monospace, monospace;
-          font-size: 0.74rem; font-weight: 800; cursor: pointer;
+          font-size: 0.76rem; font-weight: 800; cursor: pointer;
         }
         .cd-diff-btn.active {
           background: #f97316; color: #080b12; border-color: #f8fafc;
@@ -184,11 +191,12 @@ export default {
         }
         .cd-controls {
           width: 100%; display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px;
+          flex-shrink: 0;
         }
         .cd-btn {
-          padding: 14px 10px; background: var(--card); color: var(--text);
+          padding: 18px 10px; background: var(--card); color: var(--text);
           border: 2px solid var(--border-strong); box-shadow: 4px 4px 0 #000;
-          font-family: ui-monospace, monospace; font-size: 0.9rem; font-weight: 900;
+          font-family: ui-monospace, monospace; font-size: 0.96rem; font-weight: 900;
           cursor: pointer; touch-action: none; letter-spacing: 0.5px;
         }
         .cd-btn-jump {
@@ -199,8 +207,9 @@ export default {
           background: #22d3ee; color: #080b12;
         }
         .cd-tip {
-          font-family: ui-monospace, monospace; font-size: 0.7rem;
-          color: var(--muted); text-align: center;
+          font-family: ui-monospace, monospace; font-size: 0.68rem;
+          color: var(--muted); text-align: center; flex-shrink: 0;
+          padding-bottom: 2px;
         }
       </style>
 
@@ -226,7 +235,7 @@ export default {
         </div>
 
         <div class="cd-stage" id="cd-stage">
-          <canvas id="cd-canvas" width="640" height="360"></canvas>
+          <canvas id="cd-canvas"></canvas>
           <div id="cd-overlay" class="cd-overlay">
             <h3 id="cd-ov-title">CYBER DINO // BRUTAL</h3>
             <p id="cd-ov-desc">Tabrak &amp; hancurkan gedung rapuh kuning untuk kombo skor! Lompati gedung baja merah berduri dan drone.</p>
@@ -239,7 +248,7 @@ export default {
               <button class="cd-diff-btn active" data-diff="normal" type="button">NORMAL (4 HP)</button>
               <button class="cd-diff-btn" data-diff="hard" type="button">EKSTREM (3 HP)</button>
             </div>
-            <button id="cd-start" class="btn-accent" style="padding:11px 28px;font-size:0.95rem;background:#f97316;">HANCURKAN!</button>
+            <button id="cd-start" class="btn-accent" style="padding:13px 32px;font-size:1rem;background:#f97316;">HANCURKAN!</button>
           </div>
         </div>
 
@@ -254,16 +263,37 @@ export default {
 
     const canvas = container.querySelector('#cd-canvas');
     const ctx = canvas.getContext('2d');
-    const W = canvas.width;
-    const H = canvas.height;
-    const GROUND_Y = 296;
+    const stageEl = container.querySelector('#cd-stage');
+
+    // Dimensi dinamis agar canvas selalu penuh & tajam di ponsel maupun PC
+    let W = 640;
+    let H = 400;
+    let GROUND_Y = 330;
+
+    const resizeCanvas = () => {
+      const rect = stageEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = Math.round(rect.width);
+      H = Math.round(rect.height);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      GROUND_Y = Math.round(H - 68);
+      if (dino.y > GROUND_Y || state !== 'playing') {
+        dino.y = GROUND_Y;
+      }
+      stars.forEach(s => {
+        if (s.x > W) s.x = Math.random() * W;
+        if (s.y > GROUND_Y - 40) s.y = 16 + Math.random() * Math.max(60, GROUND_Y - 90);
+      });
+    };
 
     const hpEl = container.querySelector('#cd-hp');
     const scoreEl = container.querySelector('#cd-score');
     const smashedEl = container.querySelector('#cd-smashed');
     const bestEl = container.querySelector('#cd-best');
     const muteBtn = container.querySelector('#cd-mute');
-    const stageEl = container.querySelector('#cd-stage');
     const overlay = container.querySelector('#cd-overlay');
     const ovTitle = container.querySelector('#cd-ov-title');
     const ovDesc = container.querySelector('#cd-ov-desc');
@@ -300,7 +330,7 @@ export default {
     let hillScroll = 0;
 
     const dino = {
-      x: 92,
+      x: 56,
       y: GROUND_Y,
       w: 44,
       h: 52,
@@ -321,11 +351,15 @@ export default {
     let debris = [];
     let shockwaves = [];
     let floatTexts = [];
-    const stars = Array.from({ length: 34 }, () => ({
-      x: Math.random() * W,
-      y: 16 + Math.random() * 140,
+    const stars = Array.from({ length: 42 }, () => ({
+      x: Math.random() * 640,
+      y: 16 + Math.random() * 180,
       r: 1 + Math.random() * 1.8
     }));
+
+    resizeCanvas();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resizeCanvas) : null;
+    if (ro) ro.observe(stageEl);
 
     const updateHpUI = () => {
       hpEl.textContent = '❤️'.repeat(Math.max(0, hp)) + '🖤'.repeat(Math.max(0, maxHp - hp));
@@ -398,7 +432,7 @@ export default {
       ensureAudio();
       if (dino.jumps < dino.maxJumps) {
         const isFirst = dino.jumps === 0;
-        dino.vy = isFirst ? -13.4 : -11.5;
+        dino.vy = isFirst ? -13.6 : -11.6;
         dino.jumps++;
         dino.ducking = false;
         if (isFirst) {
@@ -414,13 +448,14 @@ export default {
     const setDuck = (active) => {
       if (active && !dino.ducking && state === 'playing') {
         sfx.duck();
-        if (dino.y < GROUND_Y) dino.vy = Math.max(dino.vy, 11.5);
+        if (dino.y < GROUND_Y) dino.vy = Math.max(dino.vy, 11.8);
       }
       dino.ducking = active;
     };
 
     const startGame = () => {
       ensureAudio();
+      resizeCanvas();
       const cfg = DIFFS[diff];
       state = 'playing';
       frame = 0;
@@ -438,6 +473,7 @@ export default {
       hitstop = 0;
       flashAlpha = 0;
 
+      dino.x = W < 420 ? 48 : 88;
       dino.y = GROUND_Y;
       dino.vy = 0;
       dino.jumps = 0;
@@ -483,11 +519,9 @@ export default {
       const roll = Math.random();
 
       if (roll < 0.48) {
-        // BANYAK bangunan rapuh kuning/retak yang BOLEH & SERU ditabrak!
         const bw = 34 + Math.floor(Math.random() * 18);
         const bh = 42 + Math.floor(Math.random() * 34);
         obstacles.push({ kind: 'breakable', x: W + 24, y: GROUND_Y, w: bw, h: bh });
-        // Sering spawn 2 bangunan beruntun biar makin brutal!
         if (Math.random() < 0.5) {
           obstacles.push({
             kind: 'breakable',
@@ -498,7 +532,6 @@ export default {
           });
         }
       } else if (roll < 0.48 + cfg.droneChance && score > 30) {
-        // Drone terbang
         const low = Math.random() > 0.45;
         obstacles.push({
           kind: 'drone',
@@ -509,7 +542,6 @@ export default {
           phase: Math.random() * Math.PI * 2
         });
       } else {
-        // Bangunan BAJA MERAH BERDURI (WAJIB DILOMPATI!)
         const bw = 36 + Math.floor(Math.random() * 14);
         const bh = 48 + Math.floor(Math.random() * 24);
         obstacles.push({ kind: 'hazard', x: W + 24, y: GROUND_Y, w: bw, h: bh });
@@ -562,7 +594,7 @@ export default {
       }
 
       ctx.beginPath();
-      ctx.arc(W - 92, 68, 26, 0, Math.PI * 2);
+      ctx.arc(W - 64, 62, 26, 0, Math.PI * 2);
       ctx.fillStyle = isNight ? '#e2e8f0' : (cycle >= 0.33 ? '#fb923c' : '#fde047');
       ctx.fill();
 
@@ -571,7 +603,7 @@ export default {
       ctx.moveTo(0, GROUND_Y);
       for (let x = 0; x <= W + 80; x += 80) {
         const px = x - (hillScroll % 80);
-        const h = 44 + Math.sin((x + Math.floor(hillScroll / 80) * 80) * 0.015) * 28;
+        const h = 44 + Math.sin((x + Math.floor(hillScroll / 80) * 80) * 0.015) * 32;
         ctx.lineTo(px, GROUND_Y - h);
       }
       ctx.lineTo(W, GROUND_Y);
@@ -579,7 +611,6 @@ export default {
       ctx.fill();
     };
 
-    // Desain MECHA-REX Garang (taring tajam, duri punggung merah, mata merah menyala)
     const drawDino = () => {
       const h = dino.ducking ? dino.duckH : dino.h;
       const w = dino.ducking ? 56 : dino.w;
@@ -611,13 +642,11 @@ export default {
       ctx.lineWidth = 2.2;
 
       if (dino.ducking) {
-        // Pose nyeruduk brutal!
         ctx.fillStyle = '#15803d';
         ctx.beginPath();
         ctx.roundRect(dino.x, topY, w, h - 4, 4);
         ctx.fill(); ctx.stroke();
 
-        // Duri punggung merah
         ctx.fillStyle = '#ef4444';
         for (let i = 0; i < 4; i++) {
           ctx.beginPath();
@@ -626,20 +655,16 @@ export default {
           ctx.lineTo(dino.x + 16 + i * 11, topY);
           ctx.fill();
         }
-        // Mata merah garang
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(dino.x + w - 18, topY + 5, 14, 6);
         ctx.fillStyle = '#ff2e2e';
         ctx.fillRect(dino.x + w - 13, topY + 6, 8, 4);
-        // Gigi taring depan
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(dino.x + w - 8, topY + h - 8, 4, 5);
-        // Kaki
         ctx.fillStyle = '#166534';
         ctx.fillRect(dino.x + 10, dino.y - 6, 10, 6);
         ctx.fillRect(dino.x + 30, dino.y - 6, 10, 6);
       } else {
-        // Ekor tebal berduri
         ctx.fillStyle = '#166534';
         ctx.beginPath();
         ctx.moveTo(dino.x + 2, topY + 26);
@@ -649,7 +674,6 @@ export default {
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
-        // Duri ekor & punggung neon merah
         ctx.fillStyle = '#ef4444';
         const spikes = [
           [dino.x - 10, topY + 20],
@@ -666,22 +690,18 @@ export default {
           ctx.fill();
         }
 
-        // Badan kekar gelap-hijau + pelat baja
         ctx.fillStyle = '#15803d';
         ctx.beginPath();
         ctx.roundRect(dino.x, topY + 15, 34, 27, 4);
         ctx.fill(); ctx.stroke();
 
-        // Perut pelat besi abu-abu
         ctx.fillStyle = '#334155';
         ctx.fillRect(dino.x + 18, topY + 22, 13, 16);
 
-        // Cakar depan tajam
         ctx.fillStyle = '#e2e8f0';
         ctx.fillRect(dino.x + 32, topY + 25, 7, 3);
         ctx.fillRect(dino.x + 32, topY + 30, 6, 3);
 
-        // Kepala T-Rex besar & mengancam
         ctx.fillStyle = '#16a34a';
         ctx.beginPath();
         ctx.moveTo(dino.x + 12, topY + 2);
@@ -693,14 +713,12 @@ export default {
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
-        // Gigi taring putih tajam
         ctx.fillStyle = '#f8fafc';
         ctx.beginPath();
         ctx.moveTo(dino.x + 32, topY + 13); ctx.lineTo(dino.x + 34, topY + 18); ctx.lineTo(dino.x + 36, topY + 13);
         ctx.moveTo(dino.x + 38, topY + 12); ctx.lineTo(dino.x + 40, topY + 18); ctx.lineTo(dino.x + 42, topY + 12);
         ctx.fill();
 
-        // Visor mata merah menyala
         ctx.fillStyle = '#090d16';
         ctx.fillRect(dino.x + 24, topY + 4, 15, 6);
         ctx.fillStyle = '#ff2e2e';
@@ -709,7 +727,6 @@ export default {
         ctx.fillRect(dino.x + 27, topY + 5, 10, 4);
         ctx.shadowBlur = 0;
 
-        // Kaki berotot + cakar
         ctx.fillStyle = '#14532d';
         const l1 = dino.y < GROUND_Y ? 7 : (legSwap ? 11 : 4);
         const l2 = dino.y < GROUND_Y ? 7 : (legSwap ? 4 : 11);
@@ -721,7 +738,6 @@ export default {
 
     const drawObstacle = (o) => {
       if (o.kind === 'breakable') {
-        // GEDUNG RAPUH (BOLEH DITABRAK — Kuning Retak / Hazard Oranye)
         const bx = o.x;
         const by = o.y - o.h;
         ctx.fillStyle = '#475569';
@@ -730,7 +746,6 @@ export default {
         ctx.fillRect(bx, by, o.w, o.h);
         ctx.strokeRect(bx, by, o.w, o.h);
 
-        // Garis kuning-hitam di atas (tanda boleh dihancurkan)
         ctx.fillStyle = '#facc15';
         ctx.fillRect(bx, by, o.w, 6);
         ctx.fillStyle = '#080b12';
@@ -738,7 +753,6 @@ export default {
           ctx.fillRect(bx + sx, by, 5, 6);
         }
 
-        // Jendela redup / retak
         const cols = Math.max(2, Math.floor((o.w - 8) / 10));
         const rows = Math.max(2, Math.floor((o.h - 14) / 12));
         for (let r = 0; r < rows; r++) {
@@ -747,7 +761,6 @@ export default {
             ctx.fillRect(bx + 5 + c * 10, by + 11 + r * 12, 6, 7);
           }
         }
-        // Garis retak diagonal
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
@@ -756,7 +769,6 @@ export default {
         ctx.lineTo(bx + o.w - 4, by + o.h * 0.85);
         ctx.stroke();
       } else if (o.kind === 'hazard') {
-        // GEDUNG BAJA BERDURI (WAJIB DILOMPATI — Merah Neon)
         const bx = o.x;
         const by = o.y - o.h;
         ctx.fillStyle = '#1e1b24';
@@ -765,7 +777,6 @@ export default {
         ctx.fillRect(bx, by, o.w, o.h);
         ctx.strokeRect(bx, by, o.w, o.h);
 
-        // Paku energi merah di atap
         ctx.fillStyle = '#f43f5e';
         for (let sx = 2; sx < o.w - 4; sx += 9) {
           ctx.beginPath();
@@ -774,18 +785,15 @@ export default {
           ctx.lineTo(bx + sx + 8, by);
           ctx.fill();
         }
-        // Strip peringatan merah menyala
         ctx.fillStyle = '#fb7185';
         ctx.fillRect(bx + 4, by + 8, o.w - 8, 5);
         ctx.fillRect(bx + 4, by + 22, o.w - 8, 5);
 
-        // Ikon ▲ di atas sebagai sinyal LOMPAT
         ctx.fillStyle = '#f43f5e';
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('▲', bx + o.w / 2, by - 14);
       } else {
-        // Drone / Pterodactyl Neon
         const flap = Math.sin(frame * 0.25 + o.phase) * 7;
         ctx.fillStyle = '#f97316';
         ctx.strokeStyle = '#080b12';
@@ -869,7 +877,6 @@ export default {
             obstacles.splice(i, 1);
 
             if (o.kind === 'breakable') {
-              // AMAN DITABRAK — Kombo brutal & bonus skor!
               smashedCount++;
               crushCombo++;
               comboTimer = 130;
@@ -887,7 +894,6 @@ export default {
               continue;
             }
 
-            // Bangunan HAZARD / DRONE (wajib dihindari)
             if (dino.shield > 0) {
               dino.shield = 0;
               dino.invuln = 36;
@@ -991,7 +997,7 @@ export default {
       ctx.fillStyle = '#1e293b';
       for (let x = -(groundScroll % 44); x < W; x += 44) {
         ctx.fillRect(x, GROUND_Y + 14, 22, 4);
-        ctx.fillRect(x + 14, GROUND_Y + 32, 16, 4);
+        ctx.fillRect(x + 14, GROUND_Y + 34, 16, 4);
       }
 
       for (const c of coins) {
@@ -1161,6 +1167,7 @@ export default {
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('resize', resizeCanvas);
 
     diffBtns.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1182,6 +1189,7 @@ export default {
 
     this._cleanup = () => {
       cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
       stageEl.removeEventListener('touchstart', onStageTouchStart);
       stageEl.removeEventListener('touchmove', onStageTouchMove);
       stageEl.removeEventListener('touchend', onStageTouchEnd);
@@ -1196,6 +1204,7 @@ export default {
       btnDuck.removeEventListener('pointerleave', onDuckUp);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('resize', resizeCanvas);
       if (audioCtx) audioCtx.close().catch(() => {});
     };
   },
