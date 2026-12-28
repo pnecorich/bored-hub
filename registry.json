@@ -1,34 +1,10 @@
 [
   {
-    "id": "breathe",
-    "title": "breathe",
-    "category": "Lainnya",
-    "icon": "🎮",
-    "desc": "",
-    "file": "./modules/breathe.js"
-  },
-  {
     "id": "neonbreaker",
     "title": "Neon Breaker",
     "category": "Game",
     "icon": "🧱",
     "desc": "Hancurkan semua balok neon dengan bola, power-up, dan level tanpa batas.",
     "file": "./modules/neonbreaker.js"
-  },
-  {
-    "id": "reaction",
-    "title": "reaction",
-    "category": "Lainnya",
-    "icon": "🎮",
-    "desc": "",
-    "file": "./modules/reaction.js"
-  },
-  {
-    "id": "terminal",
-    "title": "terminal",
-    "category": "Lainnya",
-    "icon": "🎮",
-    "desc": "",
-    "file": "./modules/terminal.js"
   }
 ]
