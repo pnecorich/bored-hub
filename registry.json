@@ -1,5 +1,13 @@
 [
   {
+    "id": "gravitylab",
+    "title": "Gravity Sandbox",
+    "category": "Iseng",
+    "icon": "🪐",
+    "desc": "Mainkan simulasi gravitasi, black hole, dan orbit planet dengan ketapel.",
+    "file": "./modules/gravitylab.js"
+  },
+  {
     "id": "neonbreaker",
     "title": "Neon Breaker",
     "category": "Game",
