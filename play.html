@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#080b12" />
+  <title>Memuat Modul — BoredHub</title>
+  <meta name="robots" content="index, follow" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="state-online play-page">
+  <header class="viewer-bar">
+    <a href="./index.html" id="btn-back" class="btn-ghost" style="text-decoration:none;display:inline-flex;align-items:center;">← DASHBOARD</a>
+    <div class="viewer-title-wrap">
+      <span id="viewer-icon">🎮</span>
+      <h1 id="viewer-title" style="font-size:0.96rem;font-weight:900;text-transform:uppercase;">MEMUAT...</h1>
+    </div>
+    <span class="viewer-code" id="viewer-code">MOD</span>
+  </header>
+
+  <main id="module-container" class="module-container" style="min-height:calc(100dvh - 58px);">
+    <p style="color:#94a3b8;font-family:monospace;">MEMUAT MODUL...</p>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./play.js"></script>
+</body>
+</html>
