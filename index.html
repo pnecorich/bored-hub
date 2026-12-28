@@ -40,14 +40,14 @@
 
   <div class="ticker-bar" aria-hidden="true">
     <div class="ticker-track" id="ticker-track">
-      <span>● BOREDHUB v3.1 — ZERO ADS</span>
-      <span>● AUTO-REGISTRY GITHUB ACTIONS</span>
+      <span>● BOREDHUB v3.2 — ZERO ADS</span>
+      <span>● MULTI-PAGE ARCHITECTURE</span>
       <span>● PWA OFFLINE-READY</span>
-      <span>● SHORTCUT: [/] CARI · [R] ACAK · [ESC] KELUAR</span>
-      <span>● BOREDHUB v3.1 — ZERO ADS</span>
-      <span>● AUTO-REGISTRY GITHUB ACTIONS</span>
+      <span>● SHORTCUT: [/] CARI · [R] ACAK</span>
+      <span>● BOREDHUB v3.2 — ZERO ADS</span>
+      <span>● MULTI-PAGE ARCHITECTURE</span>
       <span>● PWA OFFLINE-READY</span>
-      <span>● SHORTCUT: [/] CARI · [R] ACAK · [ESC] KELUAR</span>
+      <span>● SHORTCUT: [/] CARI · [R] ACAK</span>
     </div>
   </div>
 
@@ -74,20 +74,20 @@
         <div class="shortcut-list">
           <div><kbd>/</kbd> Fokus pencarian</div>
           <div><kbd>R</kbd> Buka modul acak</div>
-          <div><kbd>ESC</kbd> Keluar dari modul</div>
+          <div><kbd>ESC</kbd> Kembali dari game</div>
         </div>
       </section>
 
       <section class="panel compact-note">
         <div class="panel-head">INFO RILIS</div>
-        <p class="muted-sm">Semua modul berjalan lokal di browser menggunakan HTML5 Canvas &amp; Web Audio API tanpa server backend.</p>
+        <p class="muted-sm">Setiap modul sekarang berjalan di halaman terpisah (<code>play.html</code>) agar lebih ringan dan tombol Back ponsel berfungsi alami.</p>
       </section>
     </aside>
 
     <section class="workspace">
       <div class="hero">
         <div class="hero-left">
-          <span class="hero-tag" id="hero-tag">READY // 100% OFFLINE</span>
+          <span class="hero-tag" id="hero-tag">READY // ONLINE &amp; CACHED</span>
           <h2>Pilih mainan. Bunuh rasa bosan.</h2>
           <p>Katalog mini-game arcade, simulator fisika, dan eksperimen interaktif. Pasang ke layar utama ponsel untuk akses instan tanpa kuota.</p>
         </div>
@@ -112,24 +112,12 @@
 
       <footer class="deck-foot">
         <span>BOREDHUB // © 2026 PNECORICH</span>
-        <span>ARSITEKTUR: MODULAR ES-MODULE + SERVICE WORKER</span>
+        <span>ARSITEKTUR: MULTI-PAGE ES-MODULE + SERVICE WORKER</span>
       </footer>
     </section>
   </main>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-
-  <section id="viewer" class="viewer hidden" aria-hidden="true">
-    <div class="viewer-bar">
-      <button id="btn-back" class="btn-ghost" type="button">← KELUAR [ESC]</button>
-      <div class="viewer-title-wrap">
-        <span id="viewer-icon"></span>
-        <h2 id="viewer-title"></h2>
-      </div>
-      <span class="viewer-code" id="viewer-code">MOD</span>
-    </div>
-    <div id="module-container" class="module-container"></div>
-  </section>
 
   <script type="module" src="./app.js"></script>
 </body>
