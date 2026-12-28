@@ -1,7 +1,9 @@
-const CACHE_NAME = 'boredhub-v9';
+const CACHE_NAME = 'boredhub-v10';
 const CORE_FILES = [
   './',
   './index.html',
+  './play.html',
+  './play.js',
   './style.css',
   './app.js',
   './manifest.json',
