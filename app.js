@@ -15,13 +15,6 @@ const heroTag = document.getElementById('hero-tag');
 const heroMode = document.getElementById('hero-mode');
 const heroClock = document.getElementById('hero-clock');
 const toastEl = document.getElementById('toast');
-
-const viewerEl = document.getElementById('viewer');
-const viewerIconEl = document.getElementById('viewer-icon');
-const viewerTitleEl = document.getElementById('viewer-title');
-const viewerCodeEl = document.getElementById('viewer-code');
-const containerEl = document.getElementById('module-container');
-const btnBack = document.getElementById('btn-back');
 const btnRandom = document.getElementById('btn-random');
 
 const RECENT_KEY = 'boredhub_recent_ids';
@@ -29,28 +22,9 @@ const RECENT_KEY = 'boredhub_recent_ids';
 let modules = [];
 let activeCategory = 'Semua';
 let searchQuery = '';
-let currentModule = null;
 let toastTimer = null;
 
-// Pemisahan tegas antara view 'dashboard' dan 'module'
-let currentView = 'dashboard'; // 'dashboard' | 'module'
-let lastDashboardBack = 0;
-let lastModuleBack = 0;
-let allowExit = false;
-
-function setView(viewName) {
-  currentView = viewName;
-  document.body.dataset.view = viewName;
-  if (viewName === 'dashboard') {
-    viewerEl.classList.add('hidden');
-    viewerEl.setAttribute('aria-hidden', 'true');
-  } else {
-    viewerEl.classList.remove('hidden');
-    viewerEl.setAttribute('aria-hidden', 'false');
-  }
-}
-
-function showToast(msg, duration = 2200) {
+function showToast(msg, duration = 2400) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
@@ -87,45 +61,8 @@ function updateStorageSize() {
   sysStorage.textContent = `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-function setupNavigation() {
-  // Set view awal selalu ke dashboard
-  setView('dashboard');
-  history.replaceState({ view: 'dashboard' }, '', '#dashboard');
-
-  window.addEventListener('popstate', (e) => {
-    if (allowExit) return;
-
-    const now = Date.now();
-
-    if (currentView === 'module') {
-      // Sedang DI DALAM MODUL -> tujuan Back adalah kembali ke DASHBOARD
-      if (now - lastModuleBack < 2200) {
-        lastModuleBack = 0;
-        lastDashboardBack = 0;
-        unmountActiveModule();
-        setView('dashboard');
-        // Pastikan URL berada di #dashboard (bukan mundur keluar app)
-        if (!e.state || e.state.view !== 'dashboard') {
-          history.replaceState({ view: 'dashboard' }, '', '#dashboard');
-        }
-      } else {
-        lastModuleBack = now;
-        history.pushState({ view: 'module' }, '', location.hash || '#module');
-        showToast('Tekan sekali lagi untuk kembali ke dashboard', 2200);
-      }
-      return;
-    }
-
-    // Sedang DI DASHBOARD -> tujuan Back adalah keluar app
-    if (now - lastDashboardBack < 2200) {
-      allowExit = true;
-      history.back();
-    } else {
-      lastDashboardBack = now;
-      history.pushState({ view: 'dashboard' }, '', '#dashboard');
-      showToast('Tekan sekali lagi untuk keluar', 2200);
-    }
-  });
+function getPlayUrl(id) {
+  return `./play.html?id=${encodeURIComponent(id)}`;
 }
 
 async function init() {
@@ -133,7 +70,6 @@ async function init() {
   updateClock();
   updateStorageSize();
   setInterval(updateClock, 15000);
-  setupNavigation();
 
   window.addEventListener('online', () => updateNetworkUI(false));
   window.addEventListener('offline', () => updateNetworkUI(false));
@@ -165,14 +101,6 @@ function getRecentIds() {
   catch { return []; }
 }
 
-function saveRecent(id) {
-  const list = getRecentIds().filter(item => item !== id);
-  list.unshift(id);
-  localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 4)));
-  updateStorageSize();
-  renderRecent();
-}
-
 function renderRecent() {
   const items = getRecentIds().map(id => modules.find(m => m.id === id)).filter(Boolean);
   if (!items.length) {
@@ -181,12 +109,12 @@ function renderRecent() {
   }
   recentList.innerHTML = '';
   items.forEach(mod => {
-    const btn = document.createElement('button');
-    btn.className = 'recent-pill';
-    btn.type = 'button';
-    btn.innerHTML = `<span>${mod.icon}</span><span>${mod.title}</span>`;
-    btn.onclick = () => openModule(mod);
-    recentList.appendChild(btn);
+    const link = document.createElement('a');
+    link.className = 'recent-pill';
+    link.href = getPlayUrl(mod.id);
+    link.style.textDecoration = 'none';
+    link.innerHTML = `<span>${mod.icon}</span><span>${mod.title}</span>`;
+    recentList.appendChild(link);
   });
 }
 
@@ -227,8 +155,10 @@ function renderGrid() {
 
   list.forEach((mod, idx) => {
     const code = `MOD-${String(idx + 1).padStart(2, '0')}`;
-    const card = document.createElement('article');
+    const card = document.createElement('a');
     card.className = 'card';
+    card.href = getPlayUrl(mod.id);
+    card.style.textDecoration = 'none';
     card.innerHTML = `
       <div class="card-top">
         <div class="card-icon">${mod.icon}</div>
@@ -241,51 +171,8 @@ function renderGrid() {
         <span class="card-go">MAIN →</span>
       </div>
     `;
-    card.onclick = () => openModule(mod, code);
     gridEl.appendChild(card);
   });
-}
-
-function unmountActiveModule() {
-  if (currentModule && typeof currentModule.unmount === 'function') {
-    currentModule.unmount();
-  }
-  currentModule = null;
-  containerEl.innerHTML = '';
-}
-
-async function openModule(mod, code = 'MOD') {
-  saveRecent(mod.id);
-  lastModuleBack = 0;
-  lastDashboardBack = 0;
-
-  viewerIconEl.textContent = mod.icon;
-  viewerTitleEl.textContent = mod.title;
-  viewerCodeEl.textContent = code;
-  containerEl.innerHTML = `<p style="color:#94a3b8;font-family:monospace;">MEMUAT ${mod.id.toUpperCase()}...</p>`;
-
-  // Pindah view secara eksplisit ke 'module'
-  setView('module');
-  history.pushState({ view: 'module', id: mod.id }, '', `#module/${mod.id}`);
-
-  try {
-    const imported = await import(mod.file);
-    currentModule = imported.default;
-    containerEl.innerHTML = '';
-    currentModule.mount(containerEl);
-  } catch {
-    containerEl.innerHTML = `<p style="color:#f87171;font-family:monospace;">Gagal memuat modul: ${mod.file}</p>`;
-  }
-}
-
-function closeModuleToDashboard() {
-  if (currentView !== 'module') return;
-  unmountActiveModule();
-  lastModuleBack = 0;
-  setView('dashboard');
-  if (location.hash.startsWith('#module/')) {
-    history.back();
-  }
 }
 
 searchInput.addEventListener('input', (e) => {
@@ -293,22 +180,25 @@ searchInput.addEventListener('input', (e) => {
   renderGrid();
 });
 
-btnBack.onclick = closeModuleToDashboard;
 btnRandom.onclick = () => {
   if (!modules.length) return;
   const pick = modules[Math.floor(Math.random() * modules.length)];
-  openModule(pick);
+  window.location.href = getPlayUrl(pick.id);
 };
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && currentView === 'module') {
-    closeModuleToDashboard();
-  } else if (e.key === '/' && currentView === 'dashboard' && document.activeElement !== searchInput) {
+  if (e.key === '/' && document.activeElement !== searchInput) {
     e.preventDefault();
     searchInput.focus();
-  } else if ((e.key === 'r' || e.key === 'R') && currentView === 'dashboard' && document.activeElement !== searchInput) {
+  } else if ((e.key === 'r' || e.key === 'R') && document.activeElement !== searchInput) {
     btnRandom.click();
   }
+});
+
+// Segarkan riwayat & ukuran storage saat kembali dari play.html lewat tombol Back
+window.addEventListener('pageshow', () => {
+  updateStorageSize();
+  if (modules.length) renderRecent();
 });
 
 init();
