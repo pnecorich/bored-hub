@@ -8,6 +8,14 @@
     "file": "./modules/gravitylab.js"
   },
   {
+    "id": "neonapex",
+    "title": "Neon Apex",
+    "category": "Game",
+    "icon": "🏎️",
+    "desc": "Balapan arcade jalan berkelok dengan traffic AI, near-miss nitro, dan bensin.",
+    "file": "./modules/neonapex.js"
+  },
+  {
     "id": "neonbreaker",
     "title": "Neon Breaker",
     "category": "Game",
