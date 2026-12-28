@@ -3,7 +3,7 @@ export const meta = {
   title: "Neon Apex",
   category: "Game",
   icon: "🏎️",
-  desc: "Balapan arcade jalan berkelok dengan traffic AI, near-miss nitro, dan bensin."
+  desc: "Balapan arcade jalan berkelok dengan traffic AI, HP benturan, repair, dan nitro."
 };
 
 export default {
@@ -36,7 +36,7 @@ export default {
           font-weight: 900; color: var(--text);
         }
         .na-bars {
-          width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+          width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
         }
         .na-bar-box {
           background: var(--surface); border: 2px solid var(--border);
@@ -44,7 +44,7 @@ export default {
         }
         .na-bar-head {
           display: flex; justify-content: space-between;
-          font-family: ui-monospace, monospace; font-size: 0.6rem;
+          font-family: ui-monospace, monospace; font-size: 0.58rem;
           font-weight: 800; margin-bottom: 3px;
         }
         .na-bar-track {
@@ -55,12 +55,13 @@ export default {
           height: 100%; width: 100%; transform-origin: left center;
           will-change: transform;
         }
-        .na-fuel-fill { background: #22c55e; }
+        .na-hp-fill { background: #22c55e; }
+        .na-fuel-fill { background: #f59e0b; }
         .na-nitro-fill { background: #3b82f6; }
 
         .na-stage {
           position: relative; width: 100%; aspect-ratio: 3 / 4;
-          max-height: 56dvh; background: #060913;
+          max-height: 55dvh; background: #060913;
           border: 2px solid var(--border-strong);
           box-shadow: 4px 4px 0 #000; overflow: hidden;
         }
@@ -134,11 +135,15 @@ export default {
 
         <div class="na-bars">
           <div class="na-bar-box">
+            <div class="na-bar-head"><span>HP</span><span id="na-hp-txt">100%</span></div>
+            <div class="na-bar-track"><div id="na-hp-bar" class="na-bar-fill na-hp-fill"></div></div>
+          </div>
+          <div class="na-bar-box">
             <div class="na-bar-head"><span>BENSIN</span><span id="na-fuel-txt">100%</span></div>
             <div class="na-bar-track"><div id="na-fuel-bar" class="na-bar-fill na-fuel-fill"></div></div>
           </div>
           <div class="na-bar-box">
-            <div class="na-bar-head"><span>NITRO</span><span id="na-nitro-txt">40%</span></div>
+            <div class="na-bar-head"><span>NITRO</span><span id="na-nitro-txt">45%</span></div>
             <div class="na-bar-track"><div id="na-nitro-bar" class="na-bar-fill na-nitro-fill"></div></div>
           </div>
         </div>
@@ -147,7 +152,7 @@ export default {
           <canvas id="na-canvas" width="360" height="480"></canvas>
           <div id="na-overlay" class="na-overlay">
             <h3 id="na-ov-title">NEON APEX</h3>
-            <p id="na-ov-desc">Hindari mobil lawan, salip tipis (Near Miss) untuk mengisi Nitro, dan ambil bensin sebelum habis.</p>
+            <p id="na-ov-desc">Bisa bertahan dari beberapa benturan! Ambil [R] Repair untuk memperbaiki mobil, [F] Bensin, dan [S] Shield.</p>
             <div class="na-diff-row" id="na-diffs">
               <button class="na-diff-btn" data-diff="easy" type="button">SANTAI</button>
               <button class="na-diff-btn active" data-diff="normal" type="button">NORMAL</button>
@@ -174,6 +179,8 @@ export default {
     const speedEl = container.querySelector('#na-speed');
     const distEl = container.querySelector('#na-dist');
     const bestEl = container.querySelector('#na-best');
+    const hpBar = container.querySelector('#na-hp-bar');
+    const hpTxt = container.querySelector('#na-hp-txt');
     const fuelBar = container.querySelector('#na-fuel-bar');
     const fuelTxt = container.querySelector('#na-fuel-txt');
     const nitroBar = container.querySelector('#na-nitro-bar');
@@ -188,9 +195,9 @@ export default {
     const btnNitro = container.querySelector('#na-nitro');
 
     const DIFFS = {
-      easy:   { baseSpeed: 4.4, maxSpeed: 8.2, spawnRate: 68, fuelDrain: 0.042 },
-      normal: { baseSpeed: 5.4, maxSpeed: 10.2, spawnRate: 52, fuelDrain: 0.055 },
-      hard:   { baseSpeed: 6.5, maxSpeed: 12.4, spawnRate: 39, fuelDrain: 0.068 }
+      easy:   { baseSpeed: 4.4, maxSpeed: 8.2, spawnRate: 68, fuelDrain: 0.04, dmgScale: 0.75 },
+      normal: { baseSpeed: 5.4, maxSpeed: 10.2, spawnRate: 52, fuelDrain: 0.052, dmgScale: 1.0 },
+      hard:   { baseSpeed: 6.5, maxSpeed: 12.4, spawnRate: 39, fuelDrain: 0.065, dmgScale: 1.25 }
     };
 
     let diff = 'normal';
@@ -198,20 +205,19 @@ export default {
     let rafId = null;
     let frame = 0;
 
-    // Road curve state
     let roadWidth = 236;
     let roadCurve = 0;
     let targetCurve = 0;
     let curveTimer = 0;
     let scrollY = 0;
 
-    // Player state
-    let player = { x: W / 2, y: H - 86, w: 30, h: 52, vx: 0, shield: 0, tilt: 0 };
+    let player = { x: W / 2, y: H - 86, w: 30, h: 52, vx: 0, shield: 0, tilt: 0, invuln: 0 };
     let speed = 0;
     let score = 0;
     let distance = 0;
+    let hp = 100;
     let fuel = 100;
-    let nitro = 40;
+    let nitro = 45;
     let combo = 0;
     let comboTimer = 0;
     let shake = 0;
@@ -220,11 +226,12 @@ export default {
     let pickups = [];
     let floatTexts = [];
     let sparks = [];
+    let smokes = [];
 
     const input = { left: false, right: false, nitro: false };
 
     const getRoadCenterAt = (y) => {
-      const t = (H - y) / H; // 0 di bawah, 1 di atas
+      const t = (H - y) / H;
       return W / 2 + roadCurve * (t * t) * 75;
     };
 
@@ -266,19 +273,27 @@ export default {
         y: -70,
         w, h, color, type, relSpeed,
         passed: false,
+        vxPush: 0,
+        hitCooldown: 0,
         shiftTimer: 80 + Math.floor(Math.random() * 120),
         shiftDir: Math.random() > 0.5 ? 1 : -1
       });
     };
 
     const spawnPickup = () => {
-      const isShield = Math.random() > 0.72 && player.shield === 0;
+      const roll = Math.random();
+      let kind = 'fuel';
+      if (hp < 85 && roll < 0.38) {
+        kind = 'repair';
+      } else if (roll > 0.78 && player.shield === 0) {
+        kind = 'shield';
+      }
       const laneOffset = (Math.random() * 1.4 - 0.7) * (roadWidth / 2);
       pickups.push({
         laneOffset,
         y: -40,
         r: 12,
-        kind: isShield ? 'shield' : 'fuel'
+        kind
       });
     };
 
@@ -289,6 +304,7 @@ export default {
       score = 0;
       distance = 0;
       speed = cfg.baseSpeed;
+      hp = 100;
       fuel = 100;
       nitro = 45;
       combo = 0;
@@ -302,11 +318,13 @@ export default {
       player.vx = 0;
       player.shield = 0;
       player.tilt = 0;
+      player.invuln = 0;
 
       enemies = [];
       pickups = [];
       floatTexts = [];
       sparks = [];
+      smokes = [];
 
       bestEl.textContent = bestData[diff];
       overlay.classList.add('hidden');
@@ -329,34 +347,33 @@ export default {
     const drawCar = (x, y, w, h, color, isPlayer = false) => {
       ctx.save();
       ctx.translate(x, y);
-      if (isPlayer) ctx.rotate(player.tilt);
+      if (isPlayer) {
+        ctx.rotate(player.tilt);
+        if (player.invuln > 0 && Math.floor(frame / 4) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
+      }
 
-      // Bayangan
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(-w / 2 + 4, -h / 2 + 5, w, h);
 
-      // Bodi utama
       ctx.fillStyle = color;
       ctx.strokeStyle = '#080b12';
       ctx.lineWidth = 2;
       ctx.fillRect(-w / 2, -h / 2, w, h);
       ctx.strokeRect(-w / 2, -h / 2, w, h);
 
-      // Kaca depan / kokpit
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(-w / 2 + 4, -h / 2 + (isPlayer ? 10 : h - 22), w - 8, 12);
 
-      // Lampu depan / belakang
       if (isPlayer) {
         ctx.fillStyle = '#fef08a';
         ctx.fillRect(-w / 2 + 3, -h / 2, 6, 4);
         ctx.fillRect(w / 2 - 9, -h / 2, 6, 4);
-        // Api nitro
         if (input.nitro && nitro > 1) {
           ctx.fillStyle = '#22d3ee';
           ctx.fillRect(-6, h / 2, 12, 10 + Math.random() * 14);
         }
-        // Perisai
         if (player.shield > 0) {
           ctx.strokeStyle = '#22d3ee';
           ctx.lineWidth = 2.5;
@@ -378,8 +395,8 @@ export default {
 
       if (state === 'playing') {
         frame++;
+        if (player.invuln > 0) player.invuln--;
 
-        // Atur tikungan jalan secara halus
         curveTimer--;
         if (curveTimer <= 0) {
           targetCurve = (Math.random() * 2 - 1) * 1.1;
@@ -387,7 +404,6 @@ export default {
         }
         roadCurve += (targetCurve - roadCurve) * 0.012;
 
-        // Nitro & kecepatan
         const usingNitro = input.nitro && nitro > 1;
         if (usingNitro) {
           nitro = Math.max(0, nitro - 0.55);
@@ -399,7 +415,6 @@ export default {
           nitro = Math.min(100, nitro + 0.04);
         }
 
-        // Scroll & skor
         scrollY = (scrollY + speed * 1.8) % 48;
         distance += speed * 0.0022;
         score += speed * (usingNitro ? 0.32 : 0.16);
@@ -415,34 +430,45 @@ export default {
           endGame('Kehabisan bensin!');
         }
 
-        // Kontrol pemain
+        // Efek asap saat HP rendah
+        if (hp < 40 && frame % 5 === 0) {
+          smokes.push({
+            x: player.x + (Math.random() - 0.5) * 12,
+            y: player.y - 16,
+            r: 4 + Math.random() * 4,
+            life: 1
+          });
+        }
+
         const steerForce = 0.95;
         if (input.left) player.vx -= steerForce;
         if (input.right) player.vx += steerForce;
         player.vx *= 0.82;
-        // Gaya sentrifugal halus saat menikung
         player.vx -= roadCurve * (speed * 0.035);
         player.x += player.vx;
         player.tilt = player.vx * 0.038;
 
-        // Batas jalan di posisi pemain
         const centerPlayer = getRoadCenterAt(player.y);
         const minX = centerPlayer - roadWidth / 2 + player.w / 2 + 4;
         const maxX = centerPlayer + roadWidth / 2 - player.w / 2 - 4;
-        if (player.x < minX) { player.x = minX; player.vx = 0; }
-        if (player.x > maxX) { player.x = maxX; player.vx = 0; }
+        if (player.x < minX) { player.x = minX; player.vx = Math.abs(player.vx) * 0.4; }
+        if (player.x > maxX) { player.x = maxX; player.vx = -Math.abs(player.vx) * 0.4; }
 
-        // Spawn musuh & pickup
         const spawnEvery = Math.max(26, Math.floor(cfg.spawnRate - distance * 0.8));
         if (frame % spawnEvery === 0) spawnEnemy();
-        if (frame % 185 === 0) spawnPickup();
+        if (frame % 150 === 0) spawnPickup();
 
-        // Update musuh
+        // Update musuh & sistem benturan fisik
         for (let i = enemies.length - 1; i >= 0; i--) {
           const e = enemies[i];
           e.y += speed * (1 - e.relSpeed) + 1.4;
+          if (e.hitCooldown > 0) e.hitCooldown--;
 
-          // AI Interceptor berpindah jalur
+          if (Math.abs(e.vxPush) > 0.1) {
+            e.laneOffset += e.vxPush;
+            e.vxPush *= 0.86;
+          }
+
           if (e.type === 'interceptor') {
             e.shiftTimer--;
             if (e.shiftTimer <= 0) {
@@ -453,32 +479,56 @@ export default {
           }
 
           const ex = getRoadCenterAt(e.y) + e.laneOffset;
-          const dx = Math.abs(player.x - ex);
-          const dy = Math.abs(player.y - e.y);
+          const dx = player.x - ex;
+          const dy = player.y - e.y;
+          const adx = Math.abs(dx);
+          const ady = Math.abs(dy);
 
-          // Tabrakan
-          if (dx < (player.w + e.w) * 0.44 && dy < (player.h + e.h) * 0.44) {
-            if (player.shield > 0) {
-              player.shield = 0;
-              spawnSparks(ex, e.y, '#22d3ee', 16);
-              addFloat(player.x, player.y - 30, 'SHIELD BREAK', '#22d3ee');
-              enemies.splice(i, 1);
-              shake = 6;
-              if (navigator.vibrate) navigator.vibrate(40);
-              continue;
-            } else {
-              spawnSparks(player.x, player.y, '#ef4444', 22);
-              shake = 10;
-              if (navigator.vibrate) navigator.vibrate(80);
-              endGame('Tabrakan keras!');
-              break;
+          // Benturan
+          if (adx < (player.w + e.w) * 0.46 && ady < (player.h + e.h) * 0.46) {
+            if (e.hitCooldown === 0 && player.invuln === 0) {
+              const pushDir = dx >= 0 ? 1 : -1;
+
+              if (player.shield > 0) {
+                player.shield = 0;
+                player.invuln = 36;
+                e.hitCooldown = 30;
+                e.vxPush = -pushDir * 6;
+                spawnSparks(ex, e.y, '#22d3ee', 16);
+                addFloat(player.x, player.y - 30, 'SHIELD BREAK', '#22d3ee');
+                shake = 6;
+                if (navigator.vibrate) navigator.vibrate(40);
+              } else {
+                // Bedakan senggolan samping vs tabrakan depan
+                const isSideScrape = adx > ady * 0.72;
+                const rawDmg = isSideScrape ? 16 : 32;
+                const dmg = Math.round(rawDmg * cfg.dmgScale);
+
+                hp = Math.max(0, hp - dmg);
+                player.vx = pushDir * (isSideScrape ? 5.5 : 4.2);
+                e.vxPush = -pushDir * (isSideScrape ? 4.5 : 3.2);
+                speed = Math.max(cfg.baseSpeed * 0.65, speed * (isSideScrape ? 0.85 : 0.62));
+                player.invuln = 48;
+                e.hitCooldown = 36;
+                combo = 0;
+                shake = isSideScrape ? 6 : 11;
+
+                spawnSparks((player.x + ex) / 2, (player.y + e.y) / 2, '#f97316', isSideScrape ? 12 : 20);
+                addFloat(player.x, player.y - 34, `${isSideScrape ? 'SENGGOL' : 'TABRAK'} -${dmg}%`, '#ef4444');
+                if (navigator.vibrate) navigator.vibrate(isSideScrape ? 35 : 75);
+
+                if (hp <= 0) {
+                  endGame('Mobil hancur!');
+                  break;
+                }
+              }
             }
           }
 
-          // Near miss bonus saat menyalip tipis
+          // Near miss bonus
           if (!e.passed && e.y > player.y + 12) {
             e.passed = true;
-            if (dx < (player.w + e.w) * 0.92) {
+            if (adx < (player.w + e.w) * 0.92 && player.invuln === 0) {
               combo++;
               comboTimer = 110;
               const bonus = 40 * combo;
@@ -498,10 +548,15 @@ export default {
           const px = getRoadCenterAt(p.y) + p.laneOffset;
           const dist = Math.hypot(player.x - px, player.y - p.y);
           if (dist < p.r + 22) {
-            if (p.kind === 'fuel') {
+            if (p.kind === 'repair') {
+              hp = Math.min(100, hp + 35);
+              score += 30;
+              addFloat(px, p.y, '+35% REPAIR', '#4ade80');
+              spawnSparks(px, p.y, '#4ade80', 10);
+            } else if (p.kind === 'fuel') {
               fuel = Math.min(100, fuel + 32);
               score += 25;
-              addFloat(px, p.y, '+BENSIN', '#22c55e');
+              addFloat(px, p.y, '+BENSIN', '#f59e0b');
             } else {
               player.shield = 1;
               score += 35;
@@ -517,9 +572,15 @@ export default {
         scoreEl.textContent = Math.floor(score);
         speedEl.textContent = Math.round(speed * 26);
         distEl.textContent = distance.toFixed(1);
+
+        hpBar.style.transform = `scaleX(${Math.max(0, hp / 100)})`;
+        hpBar.style.background = hp < 30 ? '#ef4444' : hp < 60 ? '#f59e0b' : '#22c55e';
+        hpTxt.textContent = `${Math.round(hp)}%`;
+
         fuelBar.style.transform = `scaleX(${Math.max(0, fuel / 100)})`;
-        fuelBar.style.background = fuel < 25 ? '#ef4444' : '#22c55e';
+        fuelBar.style.background = fuel < 25 ? '#ef4444' : '#f59e0b';
         fuelTxt.textContent = `${Math.round(fuel)}%`;
+
         nitroBar.style.transform = `scaleX(${Math.max(0, nitro / 100)})`;
         nitroTxt.textContent = `${Math.round(nitro)}%`;
       }
@@ -531,18 +592,15 @@ export default {
         shake *= 0.85;
       }
 
-      // Background bahu jalan
       ctx.fillStyle = '#070b14';
       ctx.fillRect(0, 0, W, H);
 
-      // Gambar strip jalan berkelok
       const stripH = 16;
       for (let y = -stripH; y < H + stripH; y += stripH) {
         const cx1 = getRoadCenterAt(y);
         const cx2 = getRoadCenterAt(y + stripH);
         const hw = roadWidth / 2;
 
-        // Aspal
         ctx.fillStyle = '#111827';
         ctx.beginPath();
         ctx.moveTo(cx1 - hw, y);
@@ -552,13 +610,11 @@ export default {
         ctx.closePath();
         ctx.fill();
 
-        // Kerb tepi jalan (berganti warna saat scroll)
         const stripe = Math.floor((y - scrollY) / 24) % 2 === 0;
         ctx.fillStyle = stripe ? '#3b82f6' : '#f8fafc';
         ctx.fillRect(cx1 - hw - 8, y, 8, stripH);
         ctx.fillRect(cx1 + hw, y, 8, stripH);
 
-        // Garis marka tengah putus-putus
         if (stripe) {
           ctx.fillStyle = 'rgba(248, 250, 252, 0.35)';
           ctx.fillRect(cx1 - 2, y, 4, stripH);
@@ -568,7 +624,12 @@ export default {
       // Pickup
       for (const p of pickups) {
         const px = getRoadCenterAt(p.y) + p.laneOffset;
-        ctx.fillStyle = p.kind === 'fuel' ? '#22c55e' : '#22d3ee';
+        let bg = '#f59e0b';
+        let label = 'F';
+        if (p.kind === 'repair') { bg = '#4ade80'; label = 'R'; }
+        else if (p.kind === 'shield') { bg = '#22d3ee'; label = 'S'; }
+
+        ctx.fillStyle = bg;
         ctx.strokeStyle = '#080b12';
         ctx.lineWidth = 2;
         ctx.fillRect(px - p.r, p.y - p.r, p.r * 2, p.r * 2);
@@ -577,19 +638,34 @@ export default {
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(p.kind === 'fuel' ? 'F' : 'S', px, p.y + 1);
+        ctx.fillText(label, px, p.y + 1);
       }
 
-      // Mobil lawan
+      // Asap kerusakan
+      for (let i = smokes.length - 1; i >= 0; i--) {
+        const sm = smokes[i];
+        sm.y += 1.2;
+        sm.r += 0.25;
+        sm.life -= 0.03;
+        if (sm.life <= 0) {
+          smokes.splice(i, 1);
+        } else {
+          ctx.globalAlpha = sm.life * 0.45;
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+
       for (const e of enemies) {
         const ex = getRoadCenterAt(e.y) + e.laneOffset;
         drawCar(ex, e.y, e.w, e.h, e.color, false);
       }
 
-      // Mobil pemain
       drawCar(player.x, player.y, player.w, player.h, '#22d3ee', true);
 
-      // Efek partikel tabrakan
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.x += s.vx;
@@ -605,7 +681,6 @@ export default {
       }
       ctx.globalAlpha = 1;
 
-      // Floating text near-miss / pickup
       for (let i = floatTexts.length - 1; i >= 0; i--) {
         const ft = floatTexts[i];
         ft.y -= 1.2;
@@ -626,7 +701,6 @@ export default {
       rafId = requestAnimationFrame(step);
     };
 
-    // Binding kontrol sentuh & keyboard
     const bindHold = (el, key) => {
       const down = (e) => { e.preventDefault(); input[key] = true; el.classList.add('pressed'); };
       const up = () => { input[key] = false; el.classList.remove('pressed'); };
