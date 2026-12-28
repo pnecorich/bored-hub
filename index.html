@@ -7,48 +7,29 @@
   <title>BoredHub — Mini Game, Simulator &amp; Penghilang Bosan Offline</title>
   <meta name="description" content="BoredHub adalah katalog mini-game arcade, simulator fisika, dan mainan interaktif ringan yang bisa dipasang di ponsel dan dijalankan 100% offline tanpa iklan." />
   <meta name="robots" content="index, follow" />
-  <meta name="keywords" content="penghilang bosan, mini game offline, arcade browser, simulator gravitasi, fidget digital, game ringan" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="manifest" href="./manifest.json" />
-
-  <!-- Open Graph / Twitter Card -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="BoredHub — Mini Game &amp; Simulator Offline" />
   <meta property="og:description" content="Arcade, simulator fisika, dan mainan interaktif ringan. Pasang di ponsel dan mainkan kapan saja tanpa kuota." />
   <meta property="og:image" content="./assets/og-banner.svg" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BoredHub — Mini Game &amp; Simulator Offline" />
-  <meta name="twitter:description" content="Arcade, simulator fisika, dan mainan interaktif 100% offline." />
-  <meta name="twitter:image" content="./assets/og-banner.svg" />
-
-  <!-- Structured Data SEO -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "BoredHub",
-    "applicationCategory": "GameApplication",
-    "operatingSystem": "Web, Android, iOS, Windows, Linux",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "IDR"
-    },
-    "description": "Kumpulan mini-game arcade, simulator fisika, dan mainan interaktif bergaya Neo-Brutalism Dark yang berjalan offline."
-  }
-  </script>
-
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body>
+<body class="state-online">
   <header class="topbar">
     <div class="brand">
       <div class="brand-badge">BH</div>
       <div>
         <h1>BOREDHUB</h1>
-        <p class="brand-sub">SYS // OFFLINE ARCADE</p>
+        <p class="brand-sub" id="net-sub">SYS // ONLINE SYNC</p>
       </div>
     </div>
+
+    <div class="net-pill" id="net-pill" aria-live="polite">
+      <span class="net-dot"></span>
+      <span id="net-label">ONLINE</span>
+    </div>
+
     <div class="top-actions">
       <div class="search-wrap">
         <input id="search-input" type="search" placeholder="Cari modul... (/)" aria-label="Cari modul" autocomplete="off" />
@@ -57,38 +38,86 @@
     </div>
   </header>
 
-  <main class="shell">
-    <section class="hero">
-      <div class="hero-left">
-        <span class="hero-tag">READY // 100% OFFLINE</span>
-        <h2>Pilih mainan. Bunuh rasa bosan.</h2>
-        <p>Semua modul berjalan lokal di browser tanpa iklan, tanpa loading berat, dan otomatis tersimpan untuk dimainkan tanpa sinyal.</p>
-      </div>
-      <div class="hero-stats">
-        <div class="stat-box">
-          <span class="stat-num" id="stat-total">0</span>
-          <span class="stat-lbl">MODUL</span>
+  <div class="ticker-bar" aria-hidden="true">
+    <div class="ticker-track" id="ticker-track">
+      <span>● BOREDHUB v3.0 — ZERO ADS</span>
+      <span>● AUTO-REGISTRY GITHUB ACTIONS</span>
+      <span>● PWA OFFLINE-READY</span>
+      <span>● SHORTCUT: [/] CARI · [R] ACAK · [ESC] KELUAR</span>
+      <span>● BOREDHUB v3.0 — ZERO ADS</span>
+      <span>● AUTO-REGISTRY GITHUB ACTIONS</span>
+      <span>● PWA OFFLINE-READY</span>
+      <span>● SHORTCUT: [/] CARI · [R] ACAK · [ESC] KELUAR</span>
+    </div>
+  </div>
+
+  <main class="deck">
+    <aside class="sidebar">
+      <section class="panel status-panel">
+        <div class="panel-head">STATUS SISTEM</div>
+        <div class="kv-row"><span>KONEKSI</span><strong id="sys-conn">ONLINE</strong></div>
+        <div class="kv-row"><span>CACHE PWA</span><strong id="sys-cache">SIAP</strong></div>
+        <div class="kv-row"><span>TOTAL MODUL</span><strong id="stat-total">00</strong></div>
+        <div class="kv-row"><span>KATEGORI</span><strong id="stat-cat">00</strong></div>
+        <div class="kv-row"><span>STORAGE</span><strong id="sys-storage">0 KB</strong></div>
+      </section>
+
+      <section class="panel" id="recent-wrap">
+        <div class="panel-head">TERAKHIR DIMAININ</div>
+        <div id="recent-list" class="recent-list">
+          <span class="muted-sm">Belum ada riwayat.</span>
         </div>
-        <div class="stat-box">
-          <span class="stat-num" id="stat-cat">0</span>
-          <span class="stat-lbl">KATEGORI</span>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">SHORTCUT KEYBOARD</div>
+        <div class="shortcut-list">
+          <div><kbd>/</kbd> Fokus pencarian</div>
+          <div><kbd>R</kbd> Buka modul acak</div>
+          <div><kbd>ESC</kbd> Keluar dari modul</div>
+        </div>
+      </section>
+
+      <section class="panel compact-note">
+        <div class="panel-head">INFO RILIS</div>
+        <p class="muted-sm">Semua modul berjalan lokal di browser menggunakan HTML5 Canvas &amp; Web Audio API tanpa server backend.</p>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <div class="hero">
+        <div class="hero-left">
+          <span class="hero-tag" id="hero-tag">READY // 100% OFFLINE</span>
+          <h2>Pilih mainan. Bunuh rasa bosan.</h2>
+          <p>Katalog mini-game arcade, simulator fisika, dan eksperimen interaktif. Pasang ke layar utama ponsel untuk akses instan tanpa kuota.</p>
+        </div>
+        <div class="hero-right">
+          <div class="mini-metric">
+            <span class="mm-lbl">MODE</span>
+            <span class="mm-val" id="hero-mode">LIVE</span>
+          </div>
+          <div class="mini-metric">
+            <span class="mm-lbl">JAM</span>
+            <span class="mm-val" id="hero-clock">00:00</span>
+          </div>
         </div>
       </div>
+
+      <div class="toolbar-row">
+        <nav id="filter-bar" class="filter-bar" aria-label="Filter kategori"></nav>
+        <div class="result-count" id="result-count">0 MODUL</div>
+      </div>
+
+      <section id="grid" class="grid" aria-live="polite"></section>
+
+      <footer class="deck-foot">
+        <span>BOREDHUB // © 2026 PNEORICH</span>
+        <span>ARSITEKTUR: MODULAR ES-MODULE + SERVICE WORKER</span>
+      </footer>
     </section>
-
-    <section id="recent-wrap" class="recent-wrap hidden" aria-label="Terakhir dimainkan">
-      <div class="section-label">TERAKHIR DIMAININ</div>
-      <div id="recent-list" class="recent-list"></div>
-    </section>
-
-    <nav id="filter-bar" class="filter-bar" aria-label="Filter kategori"></nav>
-
-    <section id="grid" class="grid" aria-live="polite"></section>
-
-    <noscript>
-      <p style="padding:16px;border:2px solid #3b82f6;">Aktifkan JavaScript untuk menjalankan BoredHub dan seluruh modul interaktifnya.</p>
-    </noscript>
   </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <section id="viewer" class="viewer hidden" aria-hidden="true">
     <div class="viewer-bar">
