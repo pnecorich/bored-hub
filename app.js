@@ -32,10 +32,23 @@ let searchQuery = '';
 let currentModule = null;
 let toastTimer = null;
 
-// Double-back state
-let lastHomeBack = 0;
-let lastModBack = 0;
+// Pemisahan tegas antara view 'dashboard' dan 'module'
+let currentView = 'dashboard'; // 'dashboard' | 'module'
+let lastDashboardBack = 0;
+let lastModuleBack = 0;
 let allowExit = false;
+
+function setView(viewName) {
+  currentView = viewName;
+  document.body.dataset.view = viewName;
+  if (viewName === 'dashboard') {
+    viewerEl.classList.add('hidden');
+    viewerEl.setAttribute('aria-hidden', 'true');
+  } else {
+    viewerEl.classList.remove('hidden');
+    viewerEl.setAttribute('aria-hidden', 'false');
+  }
+}
 
 function showToast(msg, duration = 2200) {
   toastEl.textContent = msg;
@@ -74,44 +87,43 @@ function updateStorageSize() {
   sysStorage.textContent = `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-function setupBackGuard() {
-  // Selalu mulai dari state dasar '#home'
-  if (location.hash === '#play') {
-    history.replaceState({ bh: 'home' }, '', '#home');
-  } else if (location.hash !== '#home') {
-    history.replaceState({ bh: 'home' }, '', '#home');
-  }
+function setupNavigation() {
+  // Set view awal selalu ke dashboard
+  setView('dashboard');
+  history.replaceState({ view: 'dashboard' }, '', '#dashboard');
 
-  window.addEventListener('popstate', () => {
+  window.addEventListener('popstate', (e) => {
     if (allowExit) return;
 
     const now = Date.now();
-    const isViewerOpen = !viewerEl.classList.contains('hidden');
 
-    if (isViewerOpen) {
-      if (now - lastModBack < 2200) {
-        // Back ke-2 di game: tutup game, tetap di dashboard (#home)
-        lastModBack = 0;
-        lastHomeBack = 0;
-        closeModule(true);
+    if (currentView === 'module') {
+      // Sedang DI DALAM MODUL -> tujuan Back adalah kembali ke DASHBOARD
+      if (now - lastModuleBack < 2200) {
+        lastModuleBack = 0;
+        lastDashboardBack = 0;
+        unmountActiveModule();
+        setView('dashboard');
+        // Pastikan URL berada di #dashboard (bukan mundur keluar app)
+        if (!e.state || e.state.view !== 'dashboard') {
+          history.replaceState({ view: 'dashboard' }, '', '#dashboard');
+        }
       } else {
-        // Back ke-1 di game: tahan di '#play' dengan konfirmasi
-        lastModBack = now;
-        history.pushState({ bh: 'play' }, '', '#play');
-        showToast('Tekan sekali lagi untuk kembali', 2200);
+        lastModuleBack = now;
+        history.pushState({ view: 'module' }, '', location.hash || '#module');
+        showToast('Tekan sekali lagi untuk kembali ke dashboard', 2200);
       }
+      return;
+    }
+
+    // Sedang DI DASHBOARD -> tujuan Back adalah keluar app
+    if (now - lastDashboardBack < 2200) {
+      allowExit = true;
+      history.back();
     } else {
-      // Sedang di dashboard
-      if (now - lastHomeBack < 2200) {
-        // Back ke-2 di dashboard: keluar app
-        allowExit = true;
-        history.back();
-      } else {
-        // Back ke-1 di dashboard: tahan di dashboard dengan konfirmasi
-        lastHomeBack = now;
-        history.pushState({ bh: 'home' }, '', '#home');
-        showToast('Tekan sekali lagi untuk keluar', 2200);
-      }
+      lastDashboardBack = now;
+      history.pushState({ view: 'dashboard' }, '', '#dashboard');
+      showToast('Tekan sekali lagi untuk keluar', 2200);
     }
   });
 }
@@ -121,7 +133,7 @@ async function init() {
   updateClock();
   updateStorageSize();
   setInterval(updateClock, 15000);
-  setupBackGuard();
+  setupNavigation();
 
   window.addEventListener('online', () => updateNetworkUI(false));
   window.addEventListener('offline', () => updateNetworkUI(false));
@@ -234,19 +246,27 @@ function renderGrid() {
   });
 }
 
+function unmountActiveModule() {
+  if (currentModule && typeof currentModule.unmount === 'function') {
+    currentModule.unmount();
+  }
+  currentModule = null;
+  containerEl.innerHTML = '';
+}
+
 async function openModule(mod, code = 'MOD') {
   saveRecent(mod.id);
-  lastModBack = 0;
-  lastHomeBack = 0;
+  lastModuleBack = 0;
+  lastDashboardBack = 0;
+
   viewerIconEl.textContent = mod.icon;
   viewerTitleEl.textContent = mod.title;
   viewerCodeEl.textContent = code;
   containerEl.innerHTML = `<p style="color:#94a3b8;font-family:monospace;">MEMUAT ${mod.id.toUpperCase()}...</p>`;
-  viewerEl.classList.remove('hidden');
-  viewerEl.setAttribute('aria-hidden', 'false');
 
-  // Dorong '#play' agar tombol Back kembali ke '#home' (dashboard)
-  history.pushState({ bh: 'play', id: mod.id }, '', '#play');
+  // Pindah view secara eksplisit ke 'module'
+  setView('module');
+  history.pushState({ view: 'module', id: mod.id }, '', `#module/${mod.id}`);
 
   try {
     const imported = await import(mod.file);
@@ -258,17 +278,12 @@ async function openModule(mod, code = 'MOD') {
   }
 }
 
-function closeModule(fromPopState = false) {
-  if (currentModule && typeof currentModule.unmount === 'function') {
-    currentModule.unmount();
-  }
-  currentModule = null;
-  lastModBack = 0;
-  viewerEl.classList.add('hidden');
-  viewerEl.setAttribute('aria-hidden', 'true');
-  containerEl.innerHTML = '';
-
-  if (!fromPopState && location.hash === '#play') {
+function closeModuleToDashboard() {
+  if (currentView !== 'module') return;
+  unmountActiveModule();
+  lastModuleBack = 0;
+  setView('dashboard');
+  if (location.hash.startsWith('#module/')) {
     history.back();
   }
 }
@@ -278,7 +293,7 @@ searchInput.addEventListener('input', (e) => {
   renderGrid();
 });
 
-btnBack.onclick = () => closeModule(false);
+btnBack.onclick = closeModuleToDashboard;
 btnRandom.onclick = () => {
   if (!modules.length) return;
   const pick = modules[Math.floor(Math.random() * modules.length)];
@@ -286,12 +301,12 @@ btnRandom.onclick = () => {
 };
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !viewerEl.classList.contains('hidden')) {
-    closeModule(false);
-  } else if (e.key === '/' && viewerEl.classList.contains('hidden') && document.activeElement !== searchInput) {
+  if (e.key === 'Escape' && currentView === 'module') {
+    closeModuleToDashboard();
+  } else if (e.key === '/' && currentView === 'dashboard' && document.activeElement !== searchInput) {
     e.preventDefault();
     searchInput.focus();
-  } else if ((e.key === 'r' || e.key === 'R') && viewerEl.classList.contains('hidden') && document.activeElement !== searchInput) {
+  } else if ((e.key === 'r' || e.key === 'R') && currentView === 'dashboard' && document.activeElement !== searchInput) {
     btnRandom.click();
   }
 });
