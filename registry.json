@@ -1,0 +1,18 @@
+[
+  {
+    "id": "reaction",
+    "title": "Uji Refleks",
+    "category": "Game",
+    "icon": "⚡",
+    "desc": "Seberapa cepat respon jarimu dalam milidetik?",
+    "file": "./modules/reaction.js"
+  },
+  {
+    "id": "bubblewrap",
+    "title": "Bubble Wrap",
+    "category": "Santai",
+    "icon": "🫧",
+    "desc": "Pecahkan gelembung tanpa batas dengan suara pop.",
+    "file": "./modules/bubblewrap.js"
+  }
+]
