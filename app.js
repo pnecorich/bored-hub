@@ -14,7 +14,6 @@ const netLabel = document.getElementById('net-label');
 const heroTag = document.getElementById('hero-tag');
 const heroMode = document.getElementById('hero-mode');
 const heroClock = document.getElementById('hero-clock');
-const tickerTrack = document.getElementById('ticker-track');
 const toastEl = document.getElementById('toast');
 
 const viewerEl = document.getElementById('viewer');
@@ -37,7 +36,7 @@ function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 3200);
+  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 3000);
 }
 
 function updateNetworkUI(isInit = false) {
