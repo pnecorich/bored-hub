@@ -4,7 +4,7 @@
     "title": "Cyber Dino",
     "category": "Game",
     "icon": "🦖",
-    "desc": "Dino runner berwarna dengan HP, ledakan kehancuran bangunan, double jump, dan audio.",
+    "desc": "Mecha-Rex brutal: hancurkan gedung rapuh untuk kombo & lompati gedung baja berbahaya.",
     "file": "./modules/cyberdino.js"
   },
   {
