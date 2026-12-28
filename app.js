@@ -24,11 +24,45 @@ let activeCategory = 'Semua';
 let searchQuery = '';
 let toastTimer = null;
 
-function showToast(msg, duration = 2400) {
+// Double-back khusus dashboard (1,5 detik)
+let lastBackTime = 0;
+let allowExit = false;
+let guardArmed = false;
+
+function showToast(msg, duration = 1500) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.add('hidden'), duration);
+}
+
+function armExitGuard() {
+  if (guardArmed || allowExit) return;
+  guardArmed = true;
+  if (location.hash !== '#dashboard') {
+    history.pushState({ bh: 'dashboard' }, '', '#dashboard');
+  }
+}
+
+function setupDashboardBackGuard() {
+  // Chrome Android mewajibkan interaksi pertama agar pushState tidak diabaikan
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(evt => {
+    window.addEventListener(evt, armExitGuard, { once: true, passive: true });
+  });
+
+  window.addEventListener('popstate', () => {
+    if (allowExit) return;
+
+    const now = Date.now();
+    if (now - lastBackTime < 1500) {
+      allowExit = true;
+      history.back();
+    } else {
+      lastBackTime = now;
+      history.pushState({ bh: 'dashboard' }, '', '#dashboard');
+      showToast('Tekan sekali lagi untuk keluar', 1500);
+    }
+  });
 }
 
 function updateNetworkUI(isInit = false) {
@@ -70,6 +104,7 @@ async function init() {
   updateClock();
   updateStorageSize();
   setInterval(updateClock, 15000);
+  setupDashboardBackGuard();
 
   window.addEventListener('online', () => updateNetworkUI(false));
   window.addEventListener('offline', () => updateNetworkUI(false));
@@ -195,8 +230,10 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Segarkan riwayat & ukuran storage saat kembali dari play.html lewat tombol Back
+// Segarkan riwayat, storage, dan reset timer saat kembali dari play.html
 window.addEventListener('pageshow', () => {
+  lastBackTime = 0;
+  allowExit = false;
   updateStorageSize();
   if (modules.length) renderRecent();
 });
