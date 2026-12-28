@@ -1,5 +1,13 @@
 [
   {
+    "id": "cyberdino",
+    "title": "Cyber Dino",
+    "category": "Game",
+    "icon": "🦖",
+    "desc": "Dino runner berwarna dengan double jump, siklus siang-malam, power-up, dan audio.",
+    "file": "./modules/cyberdino.js"
+  },
+  {
     "id": "gravitylab",
     "title": "Gravity Sandbox",
     "category": "Iseng",
