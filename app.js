@@ -37,7 +37,7 @@ let lastHomeBack = 0;
 let lastModBack = 0;
 let allowExit = false;
 
-function showToast(msg, duration = 2400) {
+function showToast(msg, duration = 2200) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
@@ -75,11 +75,9 @@ function updateStorageSize() {
 }
 
 function setupBackGuard() {
-  // Pasang state awal agar tombol Back pertama di dashboard tertangkap
-  if (!history.state || history.state.bh !== 'home') {
-    history.replaceState({ bh: 'home' }, '');
-    history.pushState({ bh: 'guard' }, '');
-  }
+  // Selalu siapkan 1 state dasar + 1 state penjaga agar Back tidak langsung keluar app
+  history.replaceState({ bh: 'base' }, '');
+  history.pushState({ bh: 'guard' }, '');
 
   window.addEventListener('popstate', () => {
     if (allowExit) return;
@@ -88,21 +86,25 @@ function setupBackGuard() {
     const isViewerOpen = !viewerEl.classList.contains('hidden');
 
     if (isViewerOpen) {
-      // Sedang di dalam modul / game
       if (now - lastModBack < 2200) {
+        // Back ke-2 saat main: tutup modul & tetap di dashboard
         lastModBack = 0;
+        lastHomeBack = 0;
         closeModule(true);
+        history.pushState({ bh: 'guard' }, '');
       } else {
+        // Back ke-1 saat main: tampilkan konfirmasi & tahan di modul
         lastModBack = now;
         history.pushState({ bh: 'module' }, '');
         showToast('Tekan sekali lagi untuk kembali', 2200);
       }
     } else {
-      // Sedang di dashboard
       if (now - lastHomeBack < 2200) {
+        // Back ke-2 saat di dashboard: keluar app
         allowExit = true;
-        history.go(-2);
+        history.back();
       } else {
+        // Back ke-1 saat di dashboard: tampilkan konfirmasi & tahan di dashboard
         lastHomeBack = now;
         history.pushState({ bh: 'guard' }, '');
         showToast('Tekan sekali lagi untuk keluar', 2200);
@@ -232,6 +234,7 @@ function renderGrid() {
 async function openModule(mod, code = 'MOD') {
   saveRecent(mod.id);
   lastModBack = 0;
+  lastHomeBack = 0;
   viewerIconEl.textContent = mod.icon;
   viewerTitleEl.textContent = mod.title;
   viewerCodeEl.textContent = code;
@@ -239,7 +242,7 @@ async function openModule(mod, code = 'MOD') {
   viewerEl.classList.remove('hidden');
   viewerEl.setAttribute('aria-hidden', 'false');
 
-  // Dorong state modul ke history agar tombol Back tertangkap
+  // Dorong state modul tanpa menumpuk guard berlebih
   history.pushState({ bh: 'module', id: mod.id }, '');
 
   try {
@@ -262,7 +265,6 @@ function closeModule(fromPopState = false) {
   viewerEl.setAttribute('aria-hidden', 'true');
   containerEl.innerHTML = '';
 
-  // Pastikan history kembali ke guard dashboard bila ditutup lewat tombol UI / ESC
   if (!fromPopState && history.state && history.state.bh === 'module') {
     history.back();
   }
