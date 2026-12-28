@@ -32,11 +32,16 @@ let searchQuery = '';
 let currentModule = null;
 let toastTimer = null;
 
-function showToast(msg) {
+// Double-back state
+let lastHomeBack = 0;
+let lastModBack = 0;
+let allowExit = false;
+
+function showToast(msg, duration = 2400) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 3000);
+  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), duration);
 }
 
 function updateNetworkUI(isInit = false) {
@@ -51,7 +56,7 @@ function updateNetworkUI(isInit = false) {
   heroMode.textContent = online ? 'LIVE' : 'CACHE';
 
   if (!isInit) {
-    showToast(online ? '● Koneksi kembali ONLINE' : '▲ Koneksi terputus — beralih ke MODE OFFLINE');
+    showToast(online ? '● Koneksi kembali ONLINE' : '▲ Koneksi terputus — beralih ke MODE OFFLINE', 3000);
   }
 }
 
@@ -69,11 +74,49 @@ function updateStorageSize() {
   sysStorage.textContent = `${(bytes / 1024).toFixed(1)} KB`;
 }
 
+function setupBackGuard() {
+  // Pasang state awal agar tombol Back pertama di dashboard tertangkap
+  if (!history.state || history.state.bh !== 'home') {
+    history.replaceState({ bh: 'home' }, '');
+    history.pushState({ bh: 'guard' }, '');
+  }
+
+  window.addEventListener('popstate', () => {
+    if (allowExit) return;
+
+    const now = Date.now();
+    const isViewerOpen = !viewerEl.classList.contains('hidden');
+
+    if (isViewerOpen) {
+      // Sedang di dalam modul / game
+      if (now - lastModBack < 2200) {
+        lastModBack = 0;
+        closeModule(true);
+      } else {
+        lastModBack = now;
+        history.pushState({ bh: 'module' }, '');
+        showToast('Tekan sekali lagi untuk kembali', 2200);
+      }
+    } else {
+      // Sedang di dashboard
+      if (now - lastHomeBack < 2200) {
+        allowExit = true;
+        history.go(-2);
+      } else {
+        lastHomeBack = now;
+        history.pushState({ bh: 'guard' }, '');
+        showToast('Tekan sekali lagi untuk keluar', 2200);
+      }
+    }
+  });
+}
+
 async function init() {
   updateNetworkUI(true);
   updateClock();
   updateStorageSize();
   setInterval(updateClock, 15000);
+  setupBackGuard();
 
   window.addEventListener('online', () => updateNetworkUI(false));
   window.addEventListener('offline', () => updateNetworkUI(false));
@@ -188,12 +231,16 @@ function renderGrid() {
 
 async function openModule(mod, code = 'MOD') {
   saveRecent(mod.id);
+  lastModBack = 0;
   viewerIconEl.textContent = mod.icon;
   viewerTitleEl.textContent = mod.title;
   viewerCodeEl.textContent = code;
   containerEl.innerHTML = `<p style="color:#94a3b8;font-family:monospace;">MEMUAT ${mod.id.toUpperCase()}...</p>`;
   viewerEl.classList.remove('hidden');
   viewerEl.setAttribute('aria-hidden', 'false');
+
+  // Dorong state modul ke history agar tombol Back tertangkap
+  history.pushState({ bh: 'module', id: mod.id }, '');
 
   try {
     const imported = await import(mod.file);
@@ -205,14 +252,20 @@ async function openModule(mod, code = 'MOD') {
   }
 }
 
-function closeModule() {
+function closeModule(fromPopState = false) {
   if (currentModule && typeof currentModule.unmount === 'function') {
     currentModule.unmount();
   }
   currentModule = null;
+  lastModBack = 0;
   viewerEl.classList.add('hidden');
   viewerEl.setAttribute('aria-hidden', 'true');
   containerEl.innerHTML = '';
+
+  // Pastikan history kembali ke guard dashboard bila ditutup lewat tombol UI / ESC
+  if (!fromPopState && history.state && history.state.bh === 'module') {
+    history.back();
+  }
 }
 
 searchInput.addEventListener('input', (e) => {
@@ -220,7 +273,7 @@ searchInput.addEventListener('input', (e) => {
   renderGrid();
 });
 
-btnBack.onclick = closeModule;
+btnBack.onclick = () => closeModule(false);
 btnRandom.onclick = () => {
   if (!modules.length) return;
   const pick = modules[Math.floor(Math.random() * modules.length)];
@@ -229,7 +282,7 @@ btnRandom.onclick = () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !viewerEl.classList.contains('hidden')) {
-    closeModule();
+    closeModule(false);
   } else if (e.key === '/' && viewerEl.classList.contains('hidden') && document.activeElement !== searchInput) {
     e.preventDefault();
     searchInput.focus();
