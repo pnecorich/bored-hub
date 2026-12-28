@@ -1,4 +1,4 @@
-const CACHE_NAME = 'boredhub-v7';
+const CACHE_NAME = 'boredhub-v8';
 const CORE_FILES = [
   './',
   './index.html',
