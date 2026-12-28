@@ -1,26 +1,34 @@
 [
   {
-    "id": "reaction",
-    "title": "Uji Refleks",
+    "id": "breathe",
+    "title": "breathe",
+    "category": "Lainnya",
+    "icon": "🎮",
+    "desc": "",
+    "file": "./modules/breathe.js"
+  },
+  {
+    "id": "neonbreaker",
+    "title": "Neon Breaker",
     "category": "Game",
-    "icon": "⚡",
-    "desc": "Seberapa cepat respon jarimu dalam milidetik?",
+    "icon": "🧱",
+    "desc": "Hancurkan semua balok neon dengan bola, power-up, dan level tanpa batas.",
+    "file": "./modules/neonbreaker.js"
+  },
+  {
+    "id": "reaction",
+    "title": "reaction",
+    "category": "Lainnya",
+    "icon": "🎮",
+    "desc": "",
     "file": "./modules/reaction.js"
   },
   {
     "id": "terminal",
-    "title": "Terminal Hacker",
-    "category": "Iseng",
-    "icon": "💻",
-    "desc": "Ketuk layar untuk mengetik kode palsu ala film hacker.",
+    "title": "terminal",
+    "category": "Lainnya",
+    "icon": "🎮",
+    "desc": "",
     "file": "./modules/terminal.js"
-  },
-  {
-    "id": "breathe",
-    "title": "Orbit Napas",
-    "category": "Santai",
-    "icon": "🌀",
-    "desc": "Ritme napas visual 4-4-4-4 untuk menenangkan pikiran.",
-    "file": "./modules/breathe.js"
   }
 ]
