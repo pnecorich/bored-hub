@@ -8,11 +8,19 @@
     "file": "./modules/reaction.js"
   },
   {
-    "id": "bubblewrap",
-    "title": "Bubble Wrap",
+    "id": "terminal",
+    "title": "Terminal Hacker",
+    "category": "Iseng",
+    "icon": "💻",
+    "desc": "Ketuk layar untuk mengetik kode palsu ala film hacker.",
+    "file": "./modules/terminal.js"
+  },
+  {
+    "id": "breathe",
+    "title": "Orbit Napas",
     "category": "Santai",
-    "icon": "🫧",
-    "desc": "Pecahkan gelembung tanpa batas dengan suara pop.",
-    "file": "./modules/bubblewrap.js"
+    "icon": "🌀",
+    "desc": "Ritme napas visual 4-4-4-4 untuk menenangkan pikiran.",
+    "file": "./modules/breathe.js"
   }
 ]
