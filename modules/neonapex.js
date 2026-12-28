@@ -3,7 +3,7 @@ export const meta = {
   title: "Neon Apex",
   category: "Game",
   icon: "🏎️",
-  desc: "Balapan arcade jalan berkelok dengan traffic AI, HP benturan, repair, dan nitro."
+  desc: "Balapan arcade jalan berkelok ala Porsche GT dengan HP benturan, repair, dan nitro."
 };
 
 export default {
@@ -211,7 +211,7 @@ export default {
     let curveTimer = 0;
     let scrollY = 0;
 
-    let player = { x: W / 2, y: H - 86, w: 30, h: 52, vx: 0, shield: 0, tilt: 0, invuln: 0 };
+    let player = { x: W / 2, y: H - 86, w: 32, h: 58, vx: 0, shield: 0, tilt: 0, invuln: 0 };
     let speed = 0;
     let score = 0;
     let distance = 0;
@@ -344,15 +344,163 @@ export default {
       overlay.classList.remove('hidden');
     };
 
-    const drawCar = (x, y, w, h, color, isPlayer = false) => {
+    // Desain khusus Porsche 911 GT Top-Down
+    const drawPorsche = (x, y, w, h, color) => {
       ctx.save();
       ctx.translate(x, y);
-      if (isPlayer) {
-        ctx.rotate(player.tilt);
-        if (player.invuln > 0 && Math.floor(frame / 4) % 2 === 0) {
-          ctx.globalAlpha = 0.45;
-        }
+      ctx.rotate(player.tilt);
+      if (player.invuln > 0 && Math.floor(frame / 4) % 2 === 0) {
+        ctx.globalAlpha = 0.45;
       }
+
+      const hw = w / 2;
+      const hh = h / 2;
+
+      // Bayangan
+      ctx.fillStyle = 'rgba(0,0,0,0.48)';
+      ctx.beginPath();
+      ctx.ellipse(3, 5, hw * 0.96, hh * 0.98, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Roda (sedikit terlihat di pinggir fender)
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-hw - 1, -hh + 8, 3, 10);
+      ctx.fillRect(hw - 2, -hh + 8, 3, 10);
+      ctx.fillRect(-hw - 1, hh - 19, 3, 11);
+      ctx.fillRect(hw - 2, hh - 19, 3, 11);
+
+      // Siluet bodi widebody Porsche 911 (belakang lebar, depan meruncing bulat)
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#080b12';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -hh); // ujung hidung tengah
+      ctx.bezierCurveTo(hw * 0.68, -hh, hw * 0.92, -hh * 0.65, hw * 0.88, -hh * 0.25); // fender depan kanan
+      ctx.bezierCurveTo(hw * 0.86, 0, hw * 1.06, hh * 0.28, hw * 1.02, hh * 0.68); // pinggul widebody kanan
+      ctx.bezierCurveTo(hw * 0.98, hh * 0.94, hw * 0.72, hh, 0, hh); // bumper belakang kanan
+      ctx.bezierCurveTo(-hw * 0.72, hh, -hw * 0.98, hh * 0.94, -hw * 1.02, hh * 0.68); // bumper belakang kiri
+      ctx.bezierCurveTo(-hw * 1.06, hh * 0.28, -hw * 0.86, 0, -hw * 0.88, -hh * 0.25); // pinggul widebody kiri
+      ctx.bezierCurveTo(-hw * 0.92, -hh * 0.65, -hw * 0.68, -hh, 0, -hh); // fender depan kiri
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Garis kontur kap depan (frunk) & ventilasi GT
+      ctx.strokeStyle = 'rgba(8, 11, 18, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 0.48, -hh * 0.72);
+      ctx.quadraticCurveTo(0, -hh * 0.86, hw * 0.48, -hh * 0.72);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-hw * 0.28, -hh * 0.68, hw * 0.56, 3);
+
+      // Spion samping aerodinamis
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#080b12';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-hw * 1.04, -hh * 0.22, 4.5, 4);
+      ctx.fillRect(hw * 1.04 - 4.5, -hh * 0.22, 4.5, 4);
+
+      // Greenhouse / kaca & atap teardrop khas 911
+      ctx.fillStyle = '#0b1120';
+      ctx.beginPath();
+      ctx.moveTo(0, -hh * 0.38);
+      ctx.quadraticCurveTo(hw * 0.66, -hh * 0.36, hw * 0.62, hh * 0.04);
+      ctx.quadraticCurveTo(hw * 0.58, hh * 0.56, 0, hh * 0.62);
+      ctx.quadraticCurveTo(-hw * 0.58, hh * 0.56, -hw * 0.62, hh * 0.04);
+      ctx.quadraticCurveTo(-hw * 0.66, -hh * 0.36, 0, -hh * 0.38);
+      ctx.closePath();
+      ctx.fill();
+
+      // Panel atap sewarna bodi dengan garis kaca
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(-hw * 0.42, -hh * 0.14, hw * 0.84, hh * 0.44, 5);
+      ctx.fill();
+
+      // Kaca sunroof gelap
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-hw * 0.3, -hh * 0.07, hw * 0.6, hh * 0.24, 3);
+      ctx.fill();
+
+      // Kisi-kisi udara mesin belakang (engine deck lid)
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.25)';
+      ctx.lineWidth = 1;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 2.4, hh * 0.65);
+        ctx.lineTo(i * 2.4, hh * 0.78);
+        ctx.stroke();
+      }
+
+      // Lampu depan bulat/oval ikonik Porsche
+      ctx.fillStyle = '#fef9c3';
+      ctx.save();
+      ctx.translate(-hw * 0.62, -hh * 0.72);
+      ctx.rotate(-0.22);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.2, 5.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(hw * 0.62, -hh * 0.72);
+      ctx.rotate(0.22);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.2, 5.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Light bar belakang merah menyambung penuh khas Porsche modern
+      ctx.fillStyle = '#ef4444';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 6;
+      ctx.fillRect(-hw * 0.78, hh * 0.88, hw * 1.56, 3);
+      ctx.shadowBlur = 0;
+
+      // Spoiler / Rear Wing GT3 di bagian belakang
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(-hw * 1.05, hh * 0.74, w * 1.05, 5.5, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Endplate wing kiri & kanan
+      ctx.fillStyle = color;
+      ctx.fillRect(-hw * 1.08, hh * 0.71, 2.8, 10);
+      ctx.fillRect(hw * 1.08 - 2.8, hh * 0.71, 2.8, 10);
+
+      // Knalpot ganda tengah + api nitro kembar
+      if (input.nitro && nitro > 1) {
+        ctx.fillStyle = '#22d3ee';
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 10;
+        const fLen = 9 + Math.random() * 14;
+        ctx.fillRect(-4.5, hh, 3.5, fLen);
+        ctx.fillRect(1, hh, 3.5, fLen);
+        ctx.shadowBlur = 0;
+      }
+
+      // Perisai shield
+      if (player.shield > 0) {
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(w, h) * 0.64, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    };
+
+    const drawEnemyCar = (x, y, w, h, color) => {
+      ctx.save();
+      ctx.translate(x, y);
 
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(-w / 2 + 4, -h / 2 + 5, w, h);
@@ -360,32 +508,19 @@ export default {
       ctx.fillStyle = color;
       ctx.strokeStyle = '#080b12';
       ctx.lineWidth = 2;
-      ctx.fillRect(-w / 2, -h / 2, w, h);
-      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, 5);
+      ctx.fill();
+      ctx.stroke();
 
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-w / 2 + 4, -h / 2 + (isPlayer ? 10 : h - 22), w - 8, 12);
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 + 4, -h / 2 + 12, w - 8, h - 26, 3);
+      ctx.fill();
 
-      if (isPlayer) {
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(-w / 2 + 3, -h / 2, 6, 4);
-        ctx.fillRect(w / 2 - 9, -h / 2, 6, 4);
-        if (input.nitro && nitro > 1) {
-          ctx.fillStyle = '#22d3ee';
-          ctx.fillRect(-6, h / 2, 12, 10 + Math.random() * 14);
-        }
-        if (player.shield > 0) {
-          ctx.strokeStyle = '#22d3ee';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, Math.max(w, h) * 0.65, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      } else {
-        ctx.fillStyle = '#fca5a5';
-        ctx.fillRect(-w / 2 + 3, h / 2 - 4, 6, 4);
-        ctx.fillRect(w / 2 - 9, h / 2 - 4, 6, 4);
-      }
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(-w / 2 + 4, h / 2 - 4, 6, 3);
+      ctx.fillRect(w / 2 - 10, h / 2 - 4, 6, 3);
 
       ctx.restore();
     };
@@ -430,11 +565,10 @@ export default {
           endGame('Kehabisan bensin!');
         }
 
-        // Efek asap saat HP rendah
         if (hp < 40 && frame % 5 === 0) {
           smokes.push({
             x: player.x + (Math.random() - 0.5) * 12,
-            y: player.y - 16,
+            y: player.y - 18,
             r: 4 + Math.random() * 4,
             life: 1
           });
@@ -458,7 +592,6 @@ export default {
         if (frame % spawnEvery === 0) spawnEnemy();
         if (frame % 150 === 0) spawnPickup();
 
-        // Update musuh & sistem benturan fisik
         for (let i = enemies.length - 1; i >= 0; i--) {
           const e = enemies[i];
           e.y += speed * (1 - e.relSpeed) + 1.4;
@@ -484,7 +617,6 @@ export default {
           const adx = Math.abs(dx);
           const ady = Math.abs(dy);
 
-          // Benturan
           if (adx < (player.w + e.w) * 0.46 && ady < (player.h + e.h) * 0.46) {
             if (e.hitCooldown === 0 && player.invuln === 0) {
               const pushDir = dx >= 0 ? 1 : -1;
@@ -499,7 +631,6 @@ export default {
                 shake = 6;
                 if (navigator.vibrate) navigator.vibrate(40);
               } else {
-                // Bedakan senggolan samping vs tabrakan depan
                 const isSideScrape = adx > ady * 0.72;
                 const rawDmg = isSideScrape ? 16 : 32;
                 const dmg = Math.round(rawDmg * cfg.dmgScale);
@@ -525,7 +656,6 @@ export default {
             }
           }
 
-          // Near miss bonus
           if (!e.passed && e.y > player.y + 12) {
             e.passed = true;
             if (adx < (player.w + e.w) * 0.92 && player.invuln === 0) {
@@ -541,7 +671,6 @@ export default {
           if (e.y > H + 70) enemies.splice(i, 1);
         }
 
-        // Update pickup
         for (let i = pickups.length - 1; i >= 0; i--) {
           const p = pickups[i];
           p.y += speed * 0.85;
@@ -568,7 +697,6 @@ export default {
           if (p.y > H + 30) pickups.splice(i, 1);
         }
 
-        // Update HUD
         scoreEl.textContent = Math.floor(score);
         speedEl.textContent = Math.round(speed * 26);
         distEl.textContent = distance.toFixed(1);
@@ -585,7 +713,6 @@ export default {
         nitroTxt.textContent = `${Math.round(nitro)}%`;
       }
 
-      // Render
       ctx.save();
       if (shake > 0.2) {
         ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
@@ -621,7 +748,6 @@ export default {
         }
       }
 
-      // Pickup
       for (const p of pickups) {
         const px = getRoadCenterAt(p.y) + p.laneOffset;
         let bg = '#f59e0b';
@@ -641,7 +767,6 @@ export default {
         ctx.fillText(label, px, p.y + 1);
       }
 
-      // Asap kerusakan
       for (let i = smokes.length - 1; i >= 0; i--) {
         const sm = smokes[i];
         sm.y += 1.2;
@@ -661,10 +786,10 @@ export default {
 
       for (const e of enemies) {
         const ex = getRoadCenterAt(e.y) + e.laneOffset;
-        drawCar(ex, e.y, e.w, e.h, e.color, false);
+        drawEnemyCar(ex, e.y, e.w, e.h, e.color);
       }
 
-      drawCar(player.x, player.y, player.w, player.h, '#22d3ee', true);
+      drawPorsche(player.x, player.y, player.w, player.h, '#f8fafc');
 
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
