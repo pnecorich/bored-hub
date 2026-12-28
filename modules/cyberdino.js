@@ -3,7 +3,7 @@ export const meta = {
   title: "Cyber Dino",
   category: "Game",
   icon: "🦖",
-  desc: "Dino runner berwarna dengan double jump, siklus siang-malam, power-up, dan audio."
+  desc: "Dino runner berwarna dengan HP, ledakan kehancuran bangunan, double jump, dan audio."
 };
 
 export default {
@@ -50,6 +50,41 @@ export default {
       osc.stop(t + dur);
     };
 
+    // Suara ledakan realistis menggunakan white noise + sub-bass boom
+    const playExplosion = (big = true) => {
+      const ctxA = ensureAudio();
+      if (!ctxA) return;
+      const t = ctxA.currentTime;
+      const dur = big ? 0.42 : 0.25;
+
+      // Noise burst
+      const bufferSize = Math.floor(ctxA.sampleRate * dur);
+      const buffer = ctxA.createBuffer(1, bufferSize, ctxA.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.4);
+      }
+      const noise = ctxA.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctxA.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(big ? 1100 : 800, t);
+      filter.frequency.exponentialRampToValueAtTime(120, t + dur);
+
+      const gain = ctxA.createGain();
+      gain.gain.setValueAtTime(big ? 0.22 : 0.14, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctxA.destination);
+      noise.start(t);
+
+      // Sub-bass boom
+      playTone(big ? 140 : 110, 32, dur * 0.9, 'sawtooth', big ? 0.14 : 0.09);
+    };
+
     const sfx = {
       jump: () => playTone(260, 560, 0.11, 'square', 0.06),
       doubleJump: () => {
@@ -65,14 +100,19 @@ export default {
         playTone(440, 880, 0.1, 'triangle', 0.08);
         setTimeout(() => playTone(660, 1320, 0.14, 'triangle', 0.08), 80);
       },
+      heal: () => {
+        playTone(523, 784, 0.09, 'sine', 0.08);
+        setTimeout(() => playTone(784, 1046, 0.14, 'sine', 0.08), 75);
+      },
       milestone: () => {
         playTone(587, 587, 0.08, 'square', 0.05);
         setTimeout(() => playTone(880, 880, 0.14, 'square', 0.05), 85);
       },
-      shieldBreak: () => playTone(320, 90, 0.22, 'sawtooth', 0.09),
-      hit: () => {
-        playTone(180, 48, 0.28, 'sawtooth', 0.1);
-        setTimeout(() => playTone(120, 35, 0.25, 'square', 0.08), 90);
+      shieldBreak: () => playExplosion(false),
+      smash: () => playExplosion(true),
+      gameOver: () => {
+        playExplosion(true);
+        setTimeout(() => playTone(150, 35, 0.4, 'square', 0.09), 180);
       }
     };
 
@@ -84,22 +124,25 @@ export default {
           user-select: none; touch-action: none;
         }
         .cd-hud {
-          width: 100%; display: grid; grid-template-columns: repeat(4, 1fr) auto;
+          width: 100%; display: grid; grid-template-columns: 1.2fr repeat(3, 1fr) auto;
           gap: 6px; background: var(--surface); border: 2px solid var(--border);
           padding: 8px 10px; text-align: center; box-shadow: 3px 3px 0 #000;
           align-items: center;
         }
         .cd-lbl {
-          font-family: ui-monospace, monospace; font-size: 0.6rem;
+          font-family: ui-monospace, monospace; font-size: 0.58rem;
           color: var(--muted); letter-spacing: 0.5px; text-transform: uppercase;
         }
         .cd-val {
-          font-family: ui-monospace, monospace; font-size: 1.02rem;
+          font-family: ui-monospace, monospace; font-size: 0.98rem;
           font-weight: 900; color: var(--text);
+        }
+        .cd-hp {
+          font-size: 0.92rem; letter-spacing: 1px; white-space: nowrap;
         }
         .cd-mute {
           background: var(--card); border: 2px solid var(--border);
-          color: var(--text); font-size: 1rem; width: 38px; height: 34px;
+          color: var(--text); font-size: 1rem; width: 36px; height: 34px;
           cursor: pointer; display: grid; place-items: center;
         }
         .cd-mute:active { transform: translate(1px, 1px); }
@@ -123,7 +166,7 @@ export default {
           text-shadow: 3px 3px 0 #000;
         }
         .cd-overlay p {
-          font-size: 0.82rem; color: #cbd5e1; max-width: 360px; line-height: 1.4;
+          font-size: 0.82rem; color: #cbd5e1; max-width: 380px; line-height: 1.4;
         }
         .cd-diff-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
         .cd-diff-btn {
@@ -160,16 +203,16 @@ export default {
       <div class="cd-wrap">
         <div class="cd-hud">
           <div>
+            <div class="cd-lbl">HP</div>
+            <div id="cd-hp" class="cd-val cd-hp">❤️❤️❤️❤️</div>
+          </div>
+          <div>
             <div class="cd-lbl">Skor</div>
             <div id="cd-score" class="cd-val">0</div>
           </div>
           <div>
             <div class="cd-lbl">Koin</div>
             <div id="cd-coins" class="cd-val" style="color:#facc15;">0</div>
-          </div>
-          <div>
-            <div class="cd-lbl">Speed</div>
-            <div id="cd-speed" class="cd-val" style="color:#38bdf8;">1.0x</div>
           </div>
           <div>
             <div class="cd-lbl">Rekor</div>
@@ -182,11 +225,11 @@ export default {
           <canvas id="cd-canvas" width="640" height="360"></canvas>
           <div id="cd-overlay" class="cd-overlay">
             <h3 id="cd-ov-title">CYBER DINO</h3>
-            <p id="cd-ov-desc">Tap di mana saja untuk Lompat (bisa Double Jump!). Swipe bawah / tahan tombol NUNDUK untuk menghindar dari drone.</p>
+            <p id="cd-ov-desc">Tidak langsung mati! Nabrak bangunan akan meledak &amp; hancur berkeping-keping. Tap layar = Lompat (2x), Swipe bawah = Nunduk.</p>
             <div class="cd-diff-row" id="cd-diffs">
-              <button class="cd-diff-btn" data-diff="easy" type="button">SANTAI</button>
-              <button class="cd-diff-btn active" data-diff="normal" type="button">NORMAL</button>
-              <button class="cd-diff-btn" data-diff="hard" type="button">EKSTREM</button>
+              <button class="cd-diff-btn" data-diff="easy" type="button">SANTAI (5 HP)</button>
+              <button class="cd-diff-btn active" data-diff="normal" type="button">NORMAL (4 HP)</button>
+              <button class="cd-diff-btn" data-diff="hard" type="button">EKSTREM (3 HP)</button>
             </div>
             <button id="cd-start" class="btn-accent" style="padding:11px 28px;font-size:0.95rem;">MULAI LARI</button>
           </div>
@@ -207,9 +250,9 @@ export default {
     const H = canvas.height;
     const GROUND_Y = 296;
 
+    const hpEl = container.querySelector('#cd-hp');
     const scoreEl = container.querySelector('#cd-score');
     const coinsEl = container.querySelector('#cd-coins');
-    const speedEl = container.querySelector('#cd-speed');
     const bestEl = container.querySelector('#cd-best');
     const muteBtn = container.querySelector('#cd-mute');
     const stageEl = container.querySelector('#cd-stage');
@@ -222,9 +265,9 @@ export default {
     const btnJump = container.querySelector('#cd-jump');
 
     const DIFFS = {
-      easy:   { startSpeed: 5.2, maxSpeed: 10.5, accel: 0.0011, spawnMin: 68, spawnMax: 112, droneChance: 0.25 },
-      normal: { startSpeed: 6.4, maxSpeed: 13.5, accel: 0.0016, spawnMin: 52, spawnMax: 92,  droneChance: 0.36 },
-      hard:   { startSpeed: 7.8, maxSpeed: 16.5, accel: 0.0022, spawnMin: 40, spawnMax: 76,  droneChance: 0.45 }
+      easy:   { maxHp: 5, startSpeed: 5.2, maxSpeed: 10.5, accel: 0.0011, spawnMin: 68, spawnMax: 112, droneChance: 0.22 },
+      normal: { maxHp: 4, startSpeed: 6.4, maxSpeed: 13.5, accel: 0.0016, spawnMin: 52, spawnMax: 92,  droneChance: 0.30 },
+      hard:   { maxHp: 3, startSpeed: 7.8, maxSpeed: 16.5, accel: 0.0022, spawnMin: 40, spawnMax: 76,  droneChance: 0.38 }
     };
 
     let diff = 'normal';
@@ -232,12 +275,17 @@ export default {
     let rafId = null;
     let frame = 0;
 
+    let maxHp = 4;
+    let hp = 4;
+    let smashedCount = 0;
     let speed = 6.4;
     let score = 0;
     let lastMilestone = 0;
     let coinCount = 0;
     let spawnTimer = 60;
     let shake = 0;
+    let hitstop = 0;
+    let flashAlpha = 0;
     let groundScroll = 0;
     let hillScroll = 0;
 
@@ -260,12 +308,18 @@ export default {
     let coins = [];
     let powerups = [];
     let particles = [];
+    let debris = [];
+    let shockwaves = [];
     let floatTexts = [];
     const stars = Array.from({ length: 34 }, () => ({
       x: Math.random() * W,
       y: 16 + Math.random() * 140,
       r: 1 + Math.random() * 1.8
     }));
+
+    const updateHpUI = () => {
+      hpEl.textContent = '❤️'.repeat(Math.max(0, hp)) + '🖤'.repeat(Math.max(0, maxHp - hp));
+    };
 
     const addFloat = (x, y, text, color) => {
       floatTexts.push({ x, y, text, color, life: 1 });
@@ -276,6 +330,54 @@ export default {
         const a = Math.random() * Math.PI * 2;
         const s = 1.5 + Math.random() * 4.5;
         particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, life: 1, color, r: 2 + Math.random() * 3 });
+      }
+    };
+
+    // Efek ledakan besar & puing bangunan hancur berkeping-keping
+    const spawnBuildingDestruction = (o) => {
+      const cx = o.x + o.w / 2;
+      const cy = o.kind === 'drone' ? o.y + o.h / 2 : o.y - o.h / 2;
+
+      // Kilatan cahaya & gelombang kejut
+      flashAlpha = 0.65;
+      shockwaves.push({ x: cx, y: cy, r: 10, maxR: 85, life: 1, color: '#fb923c' });
+      shockwaves.push({ x: cx, y: cy, r: 6, maxR: 55, life: 1, color: '#fef08a' });
+
+      // Api & asap ledakan
+      const fireColors = ['#fef08a', '#fb923c', '#ef4444', '#94a3b8'];
+      for (let i = 0; i < 28; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 2 + Math.random() * 7.5;
+        particles.push({
+          x: cx + (Math.random() - 0.5) * o.w * 0.6,
+          y: cy + (Math.random() - 0.5) * o.h * 0.6,
+          vx: Math.cos(a) * s + speed * 0.25,
+          vy: Math.sin(a) * s - 2,
+          life: 1,
+          color: fireColors[Math.floor(Math.random() * fireColors.length)],
+          r: 4 + Math.random() * 6
+        });
+      }
+
+      // Puing beton & pecahan kaca neon (dengan rotasi & pantulan lantai)
+      const chunkCount = o.kind === 'building' ? 18 : 10;
+      const chunkColors = o.kind === 'building'
+        ? ['#475569', '#334155', '#38bdf8', '#f472b6', '#facc15']
+        : ['#f43f5e', '#fb7185', '#a855f7', '#f97316'];
+
+      for (let i = 0; i < chunkCount; i++) {
+        debris.push({
+          x: o.x + Math.random() * o.w,
+          y: (o.kind === 'drone' ? o.y : o.y - o.h) + Math.random() * o.h,
+          w: 6 + Math.random() * 10,
+          h: 6 + Math.random() * 10,
+          vx: 1.5 + Math.random() * 7.5 + speed * 0.4,
+          vy: -4 - Math.random() * 8.5,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.45,
+          color: chunkColors[Math.floor(Math.random() * chunkColors.length)],
+          life: 1
+        });
       }
     };
 
@@ -300,7 +402,7 @@ export default {
     const setDuck = (active) => {
       if (active && !dino.ducking && state === 'playing') {
         sfx.duck();
-        if (dino.y < GROUND_Y) dino.vy = Math.max(dino.vy, 11); // Fast-fall
+        if (dino.y < GROUND_Y) dino.vy = Math.max(dino.vy, 11);
       }
       dino.ducking = active;
     };
@@ -310,12 +412,17 @@ export default {
       const cfg = DIFFS[diff];
       state = 'playing';
       frame = 0;
+      maxHp = cfg.maxHp;
+      hp = cfg.maxHp;
+      smashedCount = 0;
       speed = cfg.startSpeed;
       score = 0;
       lastMilestone = 0;
       coinCount = 0;
       spawnTimer = 55;
       shake = 0;
+      hitstop = 0;
+      flashAlpha = 0;
 
       dino.y = GROUND_Y;
       dino.vy = 0;
@@ -329,8 +436,11 @@ export default {
       coins = [];
       powerups = [];
       particles = [];
+      debris = [];
+      shockwaves = [];
       floatTexts = [];
 
+      updateHpUI();
       bestEl.textContent = bestData[diff];
       overlay.classList.add('hidden');
       sfx.milestone();
@@ -338,9 +448,9 @@ export default {
 
     const endGame = () => {
       state = 'gameover';
-      sfx.hit();
-      shake = 12;
-      if (navigator.vibrate) navigator.vibrate(90);
+      sfx.gameOver();
+      shake = 16;
+      if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
       const finalScore = Math.floor(score);
       if (finalScore > bestData[diff]) {
         bestData[diff] = finalScore;
@@ -348,7 +458,7 @@ export default {
       }
       bestEl.textContent = bestData[diff];
       ovTitle.textContent = 'GAME OVER';
-      ovDesc.textContent = `Skor: ${finalScore} | Koin: ${coinCount} | Rekor (${diff.toUpperCase()}): ${bestData[diff]}`;
+      ovDesc.textContent = `Skor: ${finalScore} | Hancur: ${smashedCount}x | Koin: ${coinCount} | Rekor (${diff.toUpperCase()}): ${bestData[diff]}`;
       btnStart.textContent = 'MAIN LAGI';
       overlay.classList.remove('hidden');
     };
@@ -356,8 +466,7 @@ export default {
     const spawnWave = () => {
       const cfg = DIFFS[diff];
       const roll = Math.random();
-      if (roll < cfg.droneChance && score > 40) {
-        // Drone / Pterodactyl terbang
+      if (roll < cfg.droneChance && score > 35) {
         const low = Math.random() > 0.45;
         obstacles.push({
           kind: 'drone',
@@ -367,23 +476,32 @@ export default {
           h: 24,
           phase: Math.random() * Math.PI * 2
         });
+      } else if (roll < 0.72) {
+        // Bangunan / Menara Cyber yang bisa dihancurkan berkeping-keping!
+        const bw = 38 + Math.floor(Math.random() * 18);
+        const bh = 48 + Math.floor(Math.random() * 34);
+        obstacles.push({
+          kind: 'building',
+          x: W + 24,
+          y: GROUND_Y,
+          w: bw,
+          h: bh,
+          color: Math.random() > 0.5 ? '#334155' : '#3b0764',
+          winColor: Math.random() > 0.5 ? '#38bdf8' : '#f472b6'
+        });
       } else {
-        // Kaktus neon (tunggal, tinggi, atau ganda)
         const variant = Math.random();
-        if (variant > 0.72) {
+        if (variant > 0.55) {
           obstacles.push({ kind: 'cactus', x: W + 24, y: GROUND_Y, w: 46, h: 42, arms: 2 });
-        } else if (variant > 0.36) {
-          obstacles.push({ kind: 'cactus', x: W + 24, y: GROUND_Y, w: 28, h: 56, arms: 1 });
         } else {
-          obstacles.push({ kind: 'cactus', x: W + 24, y: GROUND_Y, w: 24, h: 38, arms: 1 });
+          obstacles.push({ kind: 'cactus', x: W + 24, y: GROUND_Y, w: 28, h: 52, arms: 1 });
         }
       }
 
-      // Bonus koin melengkung di atas rintangan
       if (Math.random() < 0.75) {
         const count = 3 + Math.floor(Math.random() * 2);
         const startX = W + 20 + Math.random() * 40;
-        const arcH = 72 + Math.random() * 40;
+        const arcH = 82 + Math.random() * 34;
         for (let i = 0; i < count; i++) {
           coins.push({
             x: startX + i * 32,
@@ -393,12 +511,14 @@ export default {
         }
       }
 
-      // Power-up langka (Shield / Magnet)
-      if (Math.random() < 0.16 && powerups.length === 0) {
+      // Power-up: Shield, Magnet, atau Repair (+HP bila HP berkurang)
+      if (Math.random() < 0.2 && powerups.length === 0) {
+        let pKind = Math.random() > 0.5 ? 'shield' : 'magnet';
+        if (hp < maxHp && Math.random() < 0.55) pKind = 'heal';
         powerups.push({
-          kind: Math.random() > 0.5 ? 'shield' : 'magnet',
+          kind: pKind,
           x: W + 110,
-          y: GROUND_Y - 95,
+          y: GROUND_Y - 96,
           r: 13
         });
       }
@@ -407,14 +527,11 @@ export default {
     };
 
     const drawSky = () => {
-      // Siklus siang -> senja -> malam neon setiap 350 skor
       const cycle = (score % 900) / 900;
       let topCol = '#0ea5e9', botCol = '#bae6fd', hillCol = '#0284c7', isNight = false;
       if (cycle >= 0.33 && cycle < 0.66) {
-        // Senja
         topCol = '#7c3aed'; botCol = '#fb7185'; hillCol = '#4c1d95';
       } else if (cycle >= 0.66) {
-        // Malam Neon
         topCol = '#090d1a'; botCol = '#1e1b4b'; hillCol = '#172554'; isNight = true;
       }
 
@@ -424,7 +541,6 @@ export default {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, GROUND_Y);
 
-      // Bintang saat malam
       if (isNight || cycle >= 0.45) {
         ctx.fillStyle = '#f8fafc';
         for (const s of stars) {
@@ -434,13 +550,11 @@ export default {
         ctx.globalAlpha = 1;
       }
 
-      // Matahari / Bulan
       ctx.beginPath();
       ctx.arc(W - 92, 68, 26, 0, Math.PI * 2);
       ctx.fillStyle = isNight ? '#e2e8f0' : '#fde047';
       ctx.fill();
 
-      // Pegunungan Parallax
       ctx.fillStyle = hillCol;
       ctx.beginPath();
       ctx.moveTo(0, GROUND_Y);
@@ -463,7 +577,6 @@ export default {
       ctx.save();
       if (dino.invuln > 0 && Math.floor(frame / 3) % 2 === 0) ctx.globalAlpha = 0.45;
 
-      // Shield aura
       if (dino.shield > 0) {
         ctx.strokeStyle = '#22d3ee';
         ctx.lineWidth = 3;
@@ -472,7 +585,6 @@ export default {
         ctx.stroke();
       }
 
-      // Magnet aura
       if (dino.magnet > 0) {
         ctx.strokeStyle = '#f472b6';
         ctx.lineWidth = 2;
@@ -483,25 +595,20 @@ export default {
         ctx.setLineDash([]);
       }
 
-      // Warna bodi dino cerah & kontras
       ctx.fillStyle = '#22c55e';
       ctx.strokeStyle = '#052e16';
       ctx.lineWidth = 2.2;
 
       if (dino.ducking) {
-        // Pose nunduk memanjang
         ctx.beginPath();
         ctx.roundRect(dino.x, topY, w, h - 4, 6);
         ctx.fill(); ctx.stroke();
-        // Kaki
         ctx.fillStyle = '#16a34a';
         ctx.fillRect(dino.x + 8, dino.y - 6, 8, 6);
         ctx.fillRect(dino.x + 26, dino.y - 6, 8, 6);
-        // Mata visor neon
         ctx.fillStyle = '#fef08a';
         ctx.fillRect(dino.x + w - 15, topY + 6, 10, 5);
       } else {
-        // Ekor
         ctx.fillStyle = '#16a34a';
         ctx.beginPath();
         ctx.moveTo(dino.x, topY + 26);
@@ -510,29 +617,24 @@ export default {
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
-        // Badan
         ctx.fillStyle = '#22c55e';
         ctx.beginPath();
         ctx.roundRect(dino.x, topY + 14, 30, 26, 5);
         ctx.fill(); ctx.stroke();
 
-        // Kepala
         ctx.fillStyle = '#4ade80';
         ctx.beginPath();
         ctx.roundRect(dino.x + 12, topY, 28, 20, 5);
         ctx.fill(); ctx.stroke();
 
-        // Visor mata cyber
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(dino.x + 24, topY + 5, 14, 6);
         ctx.fillStyle = '#22d3ee';
         ctx.fillRect(dino.x + 28, topY + 6, 8, 4);
 
-        // Perut terang
         ctx.fillStyle = '#bbf7d0';
         ctx.fillRect(dino.x + 18, topY + 22, 10, 14);
 
-        // Kaki animasi lari
         ctx.fillStyle = '#15803d';
         const l1 = dino.y < GROUND_Y ? 6 : (legSwap ? 10 : 4);
         const l2 = dino.y < GROUND_Y ? 6 : (legSwap ? 4 : 10);
@@ -543,7 +645,31 @@ export default {
     };
 
     const drawObstacle = (o) => {
-      if (o.kind === 'cactus') {
+      if (o.kind === 'building') {
+        const bx = o.x;
+        const by = o.y - o.h;
+        // Rangka gedung beton
+        ctx.fillStyle = o.color;
+        ctx.strokeStyle = '#080b12';
+        ctx.lineWidth = 2.4;
+        ctx.fillRect(bx, by, o.w, o.h);
+        ctx.strokeRect(bx, by, o.w, o.h);
+
+        // Garis atap neon
+        ctx.fillStyle = o.winColor;
+        ctx.fillRect(bx, by, o.w, 4);
+
+        // Jendela menyala
+        const cols = Math.max(2, Math.floor((o.w - 10) / 11));
+        const rows = Math.max(2, Math.floor((o.h - 14) / 13));
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const lit = (r + c + Math.floor(o.x / 20)) % 3 !== 0;
+            ctx.fillStyle = lit ? o.winColor : '#0f172a';
+            ctx.fillRect(bx + 6 + c * 11, by + 10 + r * 13, 6, 7);
+          }
+        }
+      } else if (o.kind === 'cactus') {
         ctx.fillStyle = '#f43f5e';
         ctx.strokeStyle = '#080b12';
         ctx.lineWidth = 2;
@@ -552,7 +678,6 @@ export default {
         ctx.beginPath();
         ctx.roundRect(bx, by, o.w, o.h, 5);
         ctx.fill(); ctx.stroke();
-        // Garis neon
         ctx.fillStyle = '#fda4af';
         ctx.fillRect(bx + 5, by + 6, 4, o.h - 12);
         if (o.arms === 2) {
@@ -561,24 +686,20 @@ export default {
           ctx.fillRect(bx + o.w, by + 16, 8, 12);
         }
       } else {
-        // Drone / Pterodactyl Neon
         const flap = Math.sin(frame * 0.25 + o.phase) * 7;
         ctx.fillStyle = '#f97316';
         ctx.strokeStyle = '#080b12';
         ctx.lineWidth = 2;
-        // Sayap
         ctx.beginPath();
         ctx.moveTo(o.x + 10, o.y + 8);
         ctx.lineTo(o.x + 24, o.y - 10 + flap);
         ctx.lineTo(o.x + 34, o.y + 8);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
-        // Badan
         ctx.fillStyle = '#a855f7';
         ctx.beginPath();
         ctx.roundRect(o.x, o.y, o.w, o.h - 6, 6);
         ctx.fill(); ctx.stroke();
-        // Mata merah
         ctx.fillStyle = '#fef08a';
         ctx.fillRect(o.x + 4, o.y + 5, 8, 5);
       }
@@ -587,10 +708,17 @@ export default {
     const step = () => {
       const cfg = DIFFS[diff];
 
+      if (hitstop > 0) {
+        hitstop--;
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+
       if (state === 'playing') {
         frame++;
         if (dino.invuln > 0) dino.invuln--;
         if (dino.magnet > 0) dino.magnet--;
+        if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - 0.08);
 
         speed = Math.min(cfg.maxSpeed, speed + cfg.accel);
         score += speed * 0.085;
@@ -604,7 +732,6 @@ export default {
           addFloat(dino.x + 30, dino.y - 70, `${milestone * 100}m!`, '#fde047');
         }
 
-        // Fisika lompat dino
         const gravity = dino.ducking ? 1.35 : 0.72;
         dino.vy += gravity;
         dino.y += dino.vy;
@@ -614,49 +741,70 @@ export default {
           dino.jumps = 0;
         }
 
-        // Spawn rintangan
         spawnTimer--;
         if (spawnTimer <= 0) spawnWave();
 
-        // Hitbox dino (sedikit diperkecil agar terasa adil)
         const dh = dino.ducking ? dino.duckH : dino.h;
         const dw = dino.ducking ? 46 : dino.w - 4;
         const dBox = { x: dino.x + 4, y: dino.y - dh + 4, w: dw - 6, h: dh - 6 };
 
-        // Update rintangan
         for (let i = obstacles.length - 1; i >= 0; i--) {
           const o = obstacles[i];
           o.x -= speed * (o.kind === 'drone' ? 1.12 : 1);
-          const oBox = o.kind === 'cactus'
-            ? { x: o.x + 3, y: o.y - o.h + 4, w: o.w - 6, h: o.h - 4 }
-            : { x: o.x + 4, y: o.y + 3, w: o.w - 8, h: o.h - 10 };
+          const oBox = o.kind === 'drone'
+            ? { x: o.x + 4, y: o.y + 3, w: o.w - 8, h: o.h - 10 }
+            : { x: o.x + 3, y: o.y - o.h + 4, w: o.w - 6, h: o.h - 4 };
 
           const hit = dBox.x < oBox.x + oBox.w &&
                       dBox.x + dBox.w > oBox.x &&
                       dBox.y < oBox.y + oBox.h &&
                       dBox.y + dBox.h > oBox.y;
 
-          if (hit && dino.invuln === 0) {
+          if (hit) {
+            // Semua rintangan / bangunan LANGSUNG MELEDAK & HANCUR!
+            spawnBuildingDestruction(o);
+            obstacles.splice(i, 1);
+
             if (dino.shield > 0) {
               dino.shield = 0;
-              dino.invuln = 45;
-              shake = 7;
+              dino.invuln = 36;
+              shake = 9;
+              hitstop = 2;
               sfx.shieldBreak();
-              spawnBurst(o.x + o.w / 2, o.y - 16, '#22d3ee', 16);
-              addFloat(dino.x + 20, dino.y - 54, 'SHIELD PECAH!', '#22d3ee');
-              obstacles.splice(i, 1);
+              score += 20;
+              addFloat(dino.x + 24, dino.y - 62, 'SHIELD SMASH!', '#22d3ee');
+              if (navigator.vibrate) navigator.vibrate(45);
               continue;
-            } else {
-              spawnBurst(dino.x + 18, dino.y - 24, '#f43f5e', 20);
-              endGame();
-              break;
             }
+
+            if (dino.invuln === 0) {
+              hp = Math.max(0, hp - 1);
+              smashedCount++;
+              score += 15;
+              updateHpUI();
+              shake = 14;
+              hitstop = 3;
+              dino.invuln = 58;
+              addFloat(dino.x + 26, dino.y - 64, o.kind === 'building' ? 'BOOM! HANCUR!' : 'SMASH!', '#fb923c');
+              if (navigator.vibrate) navigator.vibrate(70);
+
+              if (hp <= 0) {
+                endGame();
+                break;
+              } else {
+                sfx.smash();
+              }
+            } else {
+              // Saat masih kebal, bangunan tetap hancur tanpa mengurangi HP lagi
+              sfx.smash();
+              shake = 7;
+            }
+            continue;
           }
 
           if (o.x + o.w < -40) obstacles.splice(i, 1);
         }
 
-        // Update koin (dengan efek magnet)
         for (let i = coins.length - 1; i >= 0; i--) {
           const c = coins[i];
           c.x -= speed;
@@ -669,8 +817,7 @@ export default {
               c.y += (dy / dist) * 10;
             }
           }
-          const hitCoin = Math.hypot(c.x - (dino.x + 20), c.y - (dino.y - dh / 2)) < c.r + 24;
-          if (hitCoin) {
+          if (Math.hypot(c.x - (dino.x + 20), c.y - (dino.y - dh / 2)) < c.r + 24) {
             coinCount++;
             score += 10;
             sfx.coin();
@@ -681,21 +828,28 @@ export default {
           if (c.x < -30) coins.splice(i, 1);
         }
 
-        // Update power-up
         for (let i = powerups.length - 1; i >= 0; i--) {
           const p = powerups[i];
           p.x -= speed * 0.9;
           p.y += Math.sin(frame * 0.1) * 0.6;
           if (Math.hypot(p.x - (dino.x + 20), p.y - (dino.y - dh / 2)) < p.r + 26) {
-            sfx.powerup();
-            if (p.kind === 'shield') {
+            if (p.kind === 'heal') {
+              hp = Math.min(maxHp, hp + 1);
+              updateHpUI();
+              sfx.heal();
+              addFloat(p.x, p.y - 12, '+1 HP', '#4ade80');
+              spawnBurst(p.x, p.y, '#4ade80', 12);
+            } else if (p.kind === 'shield') {
               dino.shield = 1;
+              sfx.powerup();
               addFloat(p.x, p.y - 12, '+SHIELD', '#22d3ee');
+              spawnBurst(p.x, p.y, '#22d3ee', 14);
             } else {
-              dino.magnet = 420; // ~7 detik
+              dino.magnet = 420;
+              sfx.powerup();
               addFloat(p.x, p.y - 12, '+MAGNET', '#f472b6');
+              spawnBurst(p.x, p.y, '#f472b6', 14);
             }
-            spawnBurst(p.x, p.y, p.kind === 'shield' ? '#22d3ee' : '#f472b6', 14);
             powerups.splice(i, 1);
             continue;
           }
@@ -704,19 +858,17 @@ export default {
 
         scoreEl.textContent = Math.floor(score);
         coinsEl.textContent = coinCount;
-        speedEl.textContent = `${(speed / cfg.startSpeed).toFixed(1)}x`;
       }
 
       // Render
       ctx.save();
       if (shake > 0.2) {
         ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
-        shake *= 0.85;
+        shake *= 0.84;
       }
 
       drawSky();
 
-      // Tanah bertekstur & garis neon
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
       ctx.fillStyle = '#38bdf8';
@@ -727,7 +879,6 @@ export default {
         ctx.fillRect(x + 14, GROUND_Y + 32, 16, 4);
       }
 
-      // Koin
       for (const c of coins) {
         ctx.fillStyle = '#facc15';
         ctx.strokeStyle = '#713f12';
@@ -739,31 +890,75 @@ export default {
         ctx.fillRect(c.x - 2, c.y - 4, 3, 8);
       }
 
-      // Power-up
       for (const p of powerups) {
-        ctx.fillStyle = p.kind === 'shield' ? '#22d3ee' : '#f472b6';
+        let bg = '#22d3ee', lbl = 'S';
+        if (p.kind === 'magnet') { bg = '#f472b6'; lbl = 'M'; }
+        else if (p.kind === 'heal') { bg = '#4ade80'; lbl = '+'; }
+        ctx.fillStyle = bg;
         ctx.strokeStyle = '#080b12';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2, 5);
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#080b12';
-        ctx.font = 'bold 13px monospace';
+        ctx.font = 'bold 14px monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(p.kind === 'shield' ? 'S' : 'M', p.x, p.y + 1);
+        ctx.fillText(lbl, p.x, p.y + 1);
       }
 
-      // Rintangan
       for (const o of obstacles) drawObstacle(o);
-
-      // Dino
       drawDino();
 
-      // Partikel
+      // Shockwaves ledakan
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.r += (sw.maxR - sw.r) * 0.22;
+        sw.life -= 0.06;
+        if (sw.life <= 0) shockwaves.splice(i, 1);
+        else {
+          ctx.globalAlpha = sw.life;
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = 4 * sw.life;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // Puing-puing bangunan berterbangan + pantulan tanah
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const d = debris[i];
+        d.x += d.vx;
+        d.y += d.vy;
+        d.vy += 0.55; // gravitasi
+        d.rot += d.vrot;
+        if (d.y + d.h / 2 >= GROUND_Y) {
+          d.y = GROUND_Y - d.h / 2;
+          d.vy *= -0.45;
+          d.vx *= 0.8;
+        }
+        d.life -= 0.018;
+        if (d.life <= 0) debris.splice(i, 1);
+        else {
+          ctx.save();
+          ctx.globalAlpha = d.life;
+          ctx.translate(d.x, d.y);
+          ctx.rotate(d.rot);
+          ctx.fillStyle = d.color;
+          ctx.strokeStyle = '#080b12';
+          ctx.lineWidth = 1;
+          ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+          ctx.strokeRect(-d.w / 2, -d.h / 2, d.w, d.h);
+          ctx.restore();
+        }
+      }
+
+      // Partikel api & asap
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
-        pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.2; pt.life -= 0.04;
+        pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.16; pt.life -= 0.035;
         if (pt.life <= 0) particles.splice(i, 1);
         else {
           ctx.globalAlpha = pt.life;
@@ -776,7 +971,7 @@ export default {
       // Floating text
       for (let i = floatTexts.length - 1; i >= 0; i--) {
         const ft = floatTexts[i];
-        ft.y -= 1.2; ft.life -= 0.025;
+        ft.y -= 1.3; ft.life -= 0.025;
         if (ft.life <= 0) floatTexts.splice(i, 1);
         else {
           ctx.globalAlpha = ft.life;
@@ -788,11 +983,17 @@ export default {
       }
       ctx.globalAlpha = 1;
 
+      // Kilatan ledakan di layar
+      if (flashAlpha > 0.01) {
+        ctx.fillStyle = `rgba(254, 240, 138, ${flashAlpha})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
       ctx.restore();
       rafId = requestAnimationFrame(step);
     };
 
-    // --- Kontrol Ponsel Super Gampang (Tap layar = Lompat, Swipe bawah = Nunduk) ---
+    // Kontrol Ponsel
     let touchStartY = null;
     let swipedDown = false;
 
@@ -824,7 +1025,6 @@ export default {
     stageEl.addEventListener('touchend', onStageTouchEnd, { passive: true });
     stageEl.addEventListener('touchcancel', onStageTouchEnd, { passive: true });
 
-    // Tombol sentuh besar
     const onJumpDown = (e) => { e.preventDefault(); btnJump.classList.add('pressed'); doJump(); };
     const onJumpUp = () => btnJump.classList.remove('pressed');
     btnJump.addEventListener('pointerdown', onJumpDown);
@@ -839,7 +1039,6 @@ export default {
     btnDuck.addEventListener('pointercancel', onDuckUp);
     btnDuck.addEventListener('pointerleave', onDuckUp);
 
-    // Keyboard PC
     const onKeyDown = (e) => {
       if (['ArrowUp', ' ', 'w', 'W'].includes(e.key)) {
         e.preventDefault();
