@@ -12,7 +12,7 @@
     "title": "Neon Apex",
     "category": "Game",
     "icon": "🏎️",
-    "desc": "Balapan arcade jalan berkelok dengan traffic AI, HP benturan, repair, dan nitro.",
+    "desc": "Balapan arcade jalan berkelok ala Porsche GT dengan HP benturan, repair, dan nitro.",
     "file": "./modules/neonapex.js"
   },
   {
