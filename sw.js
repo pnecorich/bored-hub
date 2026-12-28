@@ -1,11 +1,13 @@
-const CACHE_NAME = 'boredhub-v1';
+const CACHE_NAME = 'boredhub-v2';
 const CORE_FILES = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './manifest.json',
-  './registry.json'
+  './registry.json',
+  './assets/icon.svg',
+  './assets/og-banner.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -24,7 +26,6 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Strategi Network-First + otomatis simpan setiap file modul baru ke cache
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
