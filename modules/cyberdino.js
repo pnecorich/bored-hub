@@ -3,7 +3,7 @@ export const meta = {
   title: "Cyber Dino",
   category: "Game",
   icon: "🦖",
-  desc: "Dino runner berwarna dengan HP, ledakan kehancuran bangunan, double jump, dan audio."
+  desc: "Mecha-Rex brutal: hancurkan gedung rapuh untuk kombo & lompati gedung baja berbahaya."
 };
 
 export default {
@@ -50,30 +50,28 @@ export default {
       osc.stop(t + dur);
     };
 
-    // Suara ledakan realistis menggunakan white noise + sub-bass boom
-    const playExplosion = (big = true) => {
+    const playExplosion = (big = true, pitchBoost = 1) => {
       const ctxA = ensureAudio();
       if (!ctxA) return;
       const t = ctxA.currentTime;
-      const dur = big ? 0.42 : 0.25;
+      const dur = big ? 0.36 : 0.22;
 
-      // Noise burst
       const bufferSize = Math.floor(ctxA.sampleRate * dur);
       const buffer = ctxA.createBuffer(1, bufferSize, ctxA.sampleRate);
       const data = buffer.getChannelData(0);
       for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.4);
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.35);
       }
       const noise = ctxA.createBufferSource();
       noise.buffer = buffer;
 
       const filter = ctxA.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(big ? 1100 : 800, t);
-      filter.frequency.exponentialRampToValueAtTime(120, t + dur);
+      filter.frequency.setValueAtTime((big ? 1200 : 850) * pitchBoost, t);
+      filter.frequency.exponentialRampToValueAtTime(110, t + dur);
 
       const gain = ctxA.createGain();
-      gain.gain.setValueAtTime(big ? 0.22 : 0.14, t);
+      gain.gain.setValueAtTime(big ? 0.2 : 0.13, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
       noise.connect(filter);
@@ -81,17 +79,16 @@ export default {
       gain.connect(ctxA.destination);
       noise.start(t);
 
-      // Sub-bass boom
-      playTone(big ? 140 : 110, 32, dur * 0.9, 'sawtooth', big ? 0.14 : 0.09);
+      playTone((big ? 135 : 105) * pitchBoost, 30, dur * 0.85, 'sawtooth', big ? 0.13 : 0.08);
     };
 
     const sfx = {
-      jump: () => playTone(260, 560, 0.11, 'square', 0.06),
+      jump: () => playTone(240, 520, 0.11, 'square', 0.06),
       doubleJump: () => {
-        playTone(420, 780, 0.09, 'triangle', 0.07);
+        playTone(400, 760, 0.09, 'triangle', 0.07);
         setTimeout(() => playTone(560, 960, 0.08, 'sine', 0.06), 45);
       },
-      duck: () => playTone(220, 110, 0.08, 'sawtooth', 0.04),
+      duck: () => playTone(200, 95, 0.08, 'sawtooth', 0.04),
       coin: () => {
         playTone(880, 1320, 0.07, 'sine', 0.07);
         setTimeout(() => playTone(1320, 1760, 0.1, 'sine', 0.06), 55);
@@ -108,11 +105,12 @@ export default {
         playTone(587, 587, 0.08, 'square', 0.05);
         setTimeout(() => playTone(880, 880, 0.14, 'square', 0.05), 85);
       },
-      shieldBreak: () => playExplosion(false),
-      smash: () => playExplosion(true),
+      crush: (combo) => playExplosion(false, Math.min(1.5, 0.95 + combo * 0.08)),
+      hurt: () => playExplosion(true, 0.8),
+      shieldBreak: () => playExplosion(true, 1.25),
       gameOver: () => {
-        playExplosion(true);
-        setTimeout(() => playTone(150, 35, 0.4, 'square', 0.09), 180);
+        playExplosion(true, 0.7);
+        setTimeout(() => playTone(140, 32, 0.42, 'square', 0.09), 180);
       }
     };
 
@@ -124,7 +122,7 @@ export default {
           user-select: none; touch-action: none;
         }
         .cd-hud {
-          width: 100%; display: grid; grid-template-columns: 1.2fr repeat(3, 1fr) auto;
+          width: 100%; display: grid; grid-template-columns: 1.25fr repeat(3, 1fr) auto;
           gap: 6px; background: var(--surface); border: 2px solid var(--border);
           padding: 8px 10px; text-align: center; box-shadow: 3px 3px 0 #000;
           align-items: center;
@@ -138,7 +136,7 @@ export default {
           font-weight: 900; color: var(--text);
         }
         .cd-hp {
-          font-size: 0.92rem; letter-spacing: 1px; white-space: nowrap;
+          font-size: 0.9rem; letter-spacing: 1px; white-space: nowrap;
         }
         .cd-mute {
           background: var(--card); border: 2px solid var(--border);
@@ -155,19 +153,25 @@ export default {
         #cd-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 
         .cd-overlay {
-          position: absolute; inset: 0; background: rgba(8, 11, 18, 0.84);
+          position: absolute; inset: 0; background: rgba(8, 11, 18, 0.86);
           display: flex; flex-direction: column; align-items: center;
           justify-content: center; gap: 10px; padding: 16px; text-align: center;
         }
         .cd-overlay.hidden { display: none; }
         .cd-overlay h3 {
           font-size: clamp(1.3rem, 4vw, 1.9rem); font-weight: 900;
-          letter-spacing: 1.2px; color: #38bdf8;
+          letter-spacing: 1.2px; color: #f97316;
           text-shadow: 3px 3px 0 #000;
         }
         .cd-overlay p {
-          font-size: 0.82rem; color: #cbd5e1; max-width: 380px; line-height: 1.4;
+          font-size: 0.8rem; color: #cbd5e1; max-width: 400px; line-height: 1.45;
         }
+        .cd-legend {
+          display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
+          font-family: ui-monospace, monospace; font-size: 0.72rem; font-weight: 800;
+        }
+        .cd-leg-ok { color: #facc15; }
+        .cd-leg-bad { color: #f43f5e; }
         .cd-diff-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
         .cd-diff-btn {
           padding: 7px 14px; background: var(--card); color: var(--muted);
@@ -175,7 +179,7 @@ export default {
           font-size: 0.74rem; font-weight: 800; cursor: pointer;
         }
         .cd-diff-btn.active {
-          background: #22d3ee; color: #080b12; border-color: #f8fafc;
+          background: #f97316; color: #080b12; border-color: #f8fafc;
           box-shadow: 3px 3px 0 #000;
         }
         .cd-controls {
@@ -188,14 +192,14 @@ export default {
           cursor: pointer; touch-action: none; letter-spacing: 0.5px;
         }
         .cd-btn-jump {
-          background: #3b82f6; color: #080b12;
+          background: #f97316; color: #080b12;
         }
         .cd-btn:active, .cd-btn.pressed {
           transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000;
           background: #22d3ee; color: #080b12;
         }
         .cd-tip {
-          font-family: ui-monospace, monospace; font-size: 0.72rem;
+          font-family: ui-monospace, monospace; font-size: 0.7rem;
           color: var(--muted); text-align: center;
         }
       </style>
@@ -211,8 +215,8 @@ export default {
             <div id="cd-score" class="cd-val">0</div>
           </div>
           <div>
-            <div class="cd-lbl">Koin</div>
-            <div id="cd-coins" class="cd-val" style="color:#facc15;">0</div>
+            <div class="cd-lbl">Hancur</div>
+            <div id="cd-smashed" class="cd-val" style="color:#fb923c;">0</div>
           </div>
           <div>
             <div class="cd-lbl">Rekor</div>
@@ -224,14 +228,18 @@ export default {
         <div class="cd-stage" id="cd-stage">
           <canvas id="cd-canvas" width="640" height="360"></canvas>
           <div id="cd-overlay" class="cd-overlay">
-            <h3 id="cd-ov-title">CYBER DINO</h3>
-            <p id="cd-ov-desc">Tidak langsung mati! Nabrak bangunan akan meledak &amp; hancur berkeping-keping. Tap layar = Lompat (2x), Swipe bawah = Nunduk.</p>
+            <h3 id="cd-ov-title">CYBER DINO // BRUTAL</h3>
+            <p id="cd-ov-desc">Tabrak &amp; hancurkan gedung rapuh kuning untuk kombo skor! Lompati gedung baja merah berduri dan drone.</p>
+            <div class="cd-legend">
+              <span class="cd-leg-ok">■ KUNING RETAK = TABRAK!</span>
+              <span class="cd-leg-bad">▲ MERAH BAJA = LOMPAT!</span>
+            </div>
             <div class="cd-diff-row" id="cd-diffs">
               <button class="cd-diff-btn" data-diff="easy" type="button">SANTAI (5 HP)</button>
               <button class="cd-diff-btn active" data-diff="normal" type="button">NORMAL (4 HP)</button>
               <button class="cd-diff-btn" data-diff="hard" type="button">EKSTREM (3 HP)</button>
             </div>
-            <button id="cd-start" class="btn-accent" style="padding:11px 28px;font-size:0.95rem;">MULAI LARI</button>
+            <button id="cd-start" class="btn-accent" style="padding:11px 28px;font-size:0.95rem;background:#f97316;">HANCURKAN!</button>
           </div>
         </div>
 
@@ -252,7 +260,7 @@ export default {
 
     const hpEl = container.querySelector('#cd-hp');
     const scoreEl = container.querySelector('#cd-score');
-    const coinsEl = container.querySelector('#cd-coins');
+    const smashedEl = container.querySelector('#cd-smashed');
     const bestEl = container.querySelector('#cd-best');
     const muteBtn = container.querySelector('#cd-mute');
     const stageEl = container.querySelector('#cd-stage');
@@ -265,9 +273,9 @@ export default {
     const btnJump = container.querySelector('#cd-jump');
 
     const DIFFS = {
-      easy:   { maxHp: 5, startSpeed: 5.2, maxSpeed: 10.5, accel: 0.0011, spawnMin: 68, spawnMax: 112, droneChance: 0.22 },
-      normal: { maxHp: 4, startSpeed: 6.4, maxSpeed: 13.5, accel: 0.0016, spawnMin: 52, spawnMax: 92,  droneChance: 0.30 },
-      hard:   { maxHp: 3, startSpeed: 7.8, maxSpeed: 16.5, accel: 0.0022, spawnMin: 40, spawnMax: 76,  droneChance: 0.38 }
+      easy:   { maxHp: 5, startSpeed: 5.4, maxSpeed: 10.8, accel: 0.0012, spawnMin: 56, spawnMax: 92, droneChance: 0.16 },
+      normal: { maxHp: 4, startSpeed: 6.6, maxSpeed: 13.8, accel: 0.0017, spawnMin: 44, spawnMax: 78, droneChance: 0.22 },
+      hard:   { maxHp: 3, startSpeed: 8.0, maxSpeed: 16.8, accel: 0.0023, spawnMin: 34, spawnMax: 64, droneChance: 0.28 }
     };
 
     let diff = 'normal';
@@ -278,11 +286,13 @@ export default {
     let maxHp = 4;
     let hp = 4;
     let smashedCount = 0;
-    let speed = 6.4;
+    let crushCombo = 0;
+    let comboTimer = 0;
+    let speed = 6.6;
     let score = 0;
     let lastMilestone = 0;
     let coinCount = 0;
-    let spawnTimer = 60;
+    let spawnTimer = 50;
     let shake = 0;
     let hitstop = 0;
     let flashAlpha = 0;
@@ -292,9 +302,9 @@ export default {
     const dino = {
       x: 92,
       y: GROUND_Y,
-      w: 38,
-      h: 48,
-      duckH: 26,
+      w: 44,
+      h: 52,
+      duckH: 28,
       vy: 0,
       jumps: 0,
       maxJumps: 2,
@@ -333,48 +343,50 @@ export default {
       }
     };
 
-    // Efek ledakan besar & puing bangunan hancur berkeping-keping
-    const spawnBuildingDestruction = (o) => {
+    const spawnDestruction = (o) => {
       const cx = o.x + o.w / 2;
       const cy = o.kind === 'drone' ? o.y + o.h / 2 : o.y - o.h / 2;
+      const isBreakable = o.kind === 'breakable';
 
-      // Kilatan cahaya & gelombang kejut
-      flashAlpha = 0.65;
-      shockwaves.push({ x: cx, y: cy, r: 10, maxR: 85, life: 1, color: '#fb923c' });
-      shockwaves.push({ x: cx, y: cy, r: 6, maxR: 55, life: 1, color: '#fef08a' });
+      flashAlpha = isBreakable ? 0.35 : 0.65;
+      shockwaves.push({
+        x: cx, y: cy, r: 10, maxR: isBreakable ? 70 : 95, life: 1,
+        color: isBreakable ? '#facc15' : '#f43f5e'
+      });
 
-      // Api & asap ledakan
-      const fireColors = ['#fef08a', '#fb923c', '#ef4444', '#94a3b8'];
-      for (let i = 0; i < 28; i++) {
+      const fireColors = isBreakable
+        ? ['#fef08a', '#fb923c', '#f59e0b', '#cbd5e1']
+        : ['#fef08a', '#ef4444', '#f43f5e', '#94a3b8'];
+
+      for (let i = 0; i < (isBreakable ? 22 : 30); i++) {
         const a = Math.random() * Math.PI * 2;
-        const s = 2 + Math.random() * 7.5;
+        const s = 2 + Math.random() * 8;
         particles.push({
           x: cx + (Math.random() - 0.5) * o.w * 0.6,
           y: cy + (Math.random() - 0.5) * o.h * 0.6,
-          vx: Math.cos(a) * s + speed * 0.25,
-          vy: Math.sin(a) * s - 2,
+          vx: Math.cos(a) * s + speed * 0.3,
+          vy: Math.sin(a) * s - 2.5,
           life: 1,
           color: fireColors[Math.floor(Math.random() * fireColors.length)],
           r: 4 + Math.random() * 6
         });
       }
 
-      // Puing beton & pecahan kaca neon (dengan rotasi & pantulan lantai)
-      const chunkCount = o.kind === 'building' ? 18 : 10;
-      const chunkColors = o.kind === 'building'
-        ? ['#475569', '#334155', '#38bdf8', '#f472b6', '#facc15']
-        : ['#f43f5e', '#fb7185', '#a855f7', '#f97316'];
+      const chunkColors = isBreakable
+        ? ['#475569', '#64748b', '#facc15', '#fb923c']
+        : ['#1e293b', '#9f1239', '#f43f5e', '#fda4af'];
 
-      for (let i = 0; i < chunkCount; i++) {
+      const count = isBreakable ? 16 : 20;
+      for (let i = 0; i < count; i++) {
         debris.push({
           x: o.x + Math.random() * o.w,
           y: (o.kind === 'drone' ? o.y : o.y - o.h) + Math.random() * o.h,
-          w: 6 + Math.random() * 10,
+          w: 6 + Math.random() * 11,
           h: 6 + Math.random() * 10,
-          vx: 1.5 + Math.random() * 7.5 + speed * 0.4,
-          vy: -4 - Math.random() * 8.5,
+          vx: 2 + Math.random() * 8 + speed * 0.45,
+          vy: -4.5 - Math.random() * 9,
           rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 0.45,
+          vrot: (Math.random() - 0.5) * 0.5,
           color: chunkColors[Math.floor(Math.random() * chunkColors.length)],
           life: 1
         });
@@ -386,15 +398,15 @@ export default {
       ensureAudio();
       if (dino.jumps < dino.maxJumps) {
         const isFirst = dino.jumps === 0;
-        dino.vy = isFirst ? -13.2 : -11.4;
+        dino.vy = isFirst ? -13.4 : -11.5;
         dino.jumps++;
         dino.ducking = false;
         if (isFirst) {
           sfx.jump();
-          spawnBurst(dino.x + 12, GROUND_Y - 2, '#38bdf8', 6);
+          spawnBurst(dino.x + 14, GROUND_Y - 2, '#f97316', 6);
         } else {
           sfx.doubleJump();
-          spawnBurst(dino.x + 16, dino.y - 4, '#f472b6', 10);
+          spawnBurst(dino.x + 18, dino.y - 4, '#ef4444', 10);
         }
       }
     };
@@ -402,7 +414,7 @@ export default {
     const setDuck = (active) => {
       if (active && !dino.ducking && state === 'playing') {
         sfx.duck();
-        if (dino.y < GROUND_Y) dino.vy = Math.max(dino.vy, 11);
+        if (dino.y < GROUND_Y) dino.vy = Math.max(dino.vy, 11.5);
       }
       dino.ducking = active;
     };
@@ -415,11 +427,13 @@ export default {
       maxHp = cfg.maxHp;
       hp = cfg.maxHp;
       smashedCount = 0;
+      crushCombo = 0;
+      comboTimer = 0;
       speed = cfg.startSpeed;
       score = 0;
       lastMilestone = 0;
       coinCount = 0;
-      spawnTimer = 55;
+      spawnTimer = 46;
       shake = 0;
       hitstop = 0;
       flashAlpha = 0;
@@ -441,6 +455,7 @@ export default {
       floatTexts = [];
 
       updateHpUI();
+      smashedEl.textContent = '0';
       bestEl.textContent = bestData[diff];
       overlay.classList.add('hidden');
       sfx.milestone();
@@ -457,70 +472,66 @@ export default {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(bestData));
       }
       bestEl.textContent = bestData[diff];
-      ovTitle.textContent = 'GAME OVER';
-      ovDesc.textContent = `Skor: ${finalScore} | Hancur: ${smashedCount}x | Koin: ${coinCount} | Rekor (${diff.toUpperCase()}): ${bestData[diff]}`;
-      btnStart.textContent = 'MAIN LAGI';
+      ovTitle.textContent = 'HANCUR TOTAL';
+      ovDesc.textContent = `Skor: ${finalScore} | Gedung Hancur: ${smashedCount}x | Koin: ${coinCount} | Rekor (${diff.toUpperCase()}): ${bestData[diff]}`;
+      btnStart.textContent = 'AMUK LAGI';
       overlay.classList.remove('hidden');
     };
 
     const spawnWave = () => {
       const cfg = DIFFS[diff];
       const roll = Math.random();
-      if (roll < cfg.droneChance && score > 35) {
+
+      if (roll < 0.48) {
+        // BANYAK bangunan rapuh kuning/retak yang BOLEH & SERU ditabrak!
+        const bw = 34 + Math.floor(Math.random() * 18);
+        const bh = 42 + Math.floor(Math.random() * 34);
+        obstacles.push({ kind: 'breakable', x: W + 24, y: GROUND_Y, w: bw, h: bh });
+        // Sering spawn 2 bangunan beruntun biar makin brutal!
+        if (Math.random() < 0.5) {
+          obstacles.push({
+            kind: 'breakable',
+            x: W + 24 + bw + 14 + Math.random() * 20,
+            y: GROUND_Y,
+            w: 32 + Math.floor(Math.random() * 16),
+            h: 38 + Math.floor(Math.random() * 30)
+          });
+        }
+      } else if (roll < 0.48 + cfg.droneChance && score > 30) {
+        // Drone terbang
         const low = Math.random() > 0.45;
         obstacles.push({
           kind: 'drone',
           x: W + 30,
-          y: low ? GROUND_Y - 38 : GROUND_Y - 82,
+          y: low ? GROUND_Y - 38 : GROUND_Y - 84,
           w: 44,
           h: 24,
           phase: Math.random() * Math.PI * 2
         });
-      } else if (roll < 0.72) {
-        // Bangunan / Menara Cyber yang bisa dihancurkan berkeping-keping!
-        const bw = 38 + Math.floor(Math.random() * 18);
-        const bh = 48 + Math.floor(Math.random() * 34);
-        obstacles.push({
-          kind: 'building',
-          x: W + 24,
-          y: GROUND_Y,
-          w: bw,
-          h: bh,
-          color: Math.random() > 0.5 ? '#334155' : '#3b0764',
-          winColor: Math.random() > 0.5 ? '#38bdf8' : '#f472b6'
-        });
       } else {
-        const variant = Math.random();
-        if (variant > 0.55) {
-          obstacles.push({ kind: 'cactus', x: W + 24, y: GROUND_Y, w: 46, h: 42, arms: 2 });
-        } else {
-          obstacles.push({ kind: 'cactus', x: W + 24, y: GROUND_Y, w: 28, h: 52, arms: 1 });
-        }
+        // Bangunan BAJA MERAH BERDURI (WAJIB DILOMPATI!)
+        const bw = 36 + Math.floor(Math.random() * 14);
+        const bh = 48 + Math.floor(Math.random() * 24);
+        obstacles.push({ kind: 'hazard', x: W + 24, y: GROUND_Y, w: bw, h: bh });
       }
 
-      if (Math.random() < 0.75) {
-        const count = 3 + Math.floor(Math.random() * 2);
+      if (Math.random() < 0.65) {
+        const count = 3;
         const startX = W + 20 + Math.random() * 40;
-        const arcH = 82 + Math.random() * 34;
+        const arcH = 82 + Math.random() * 30;
         for (let i = 0; i < count; i++) {
           coins.push({
             x: startX + i * 32,
-            y: GROUND_Y - arcH - Math.sin((i / (count - 1)) * Math.PI) * 34,
+            y: GROUND_Y - arcH - Math.sin((i / (count - 1)) * Math.PI) * 28,
             r: 9
           });
         }
       }
 
-      // Power-up: Shield, Magnet, atau Repair (+HP bila HP berkurang)
-      if (Math.random() < 0.2 && powerups.length === 0) {
+      if (Math.random() < 0.22 && powerups.length === 0) {
         let pKind = Math.random() > 0.5 ? 'shield' : 'magnet';
         if (hp < maxHp && Math.random() < 0.55) pKind = 'heal';
-        powerups.push({
-          kind: pKind,
-          x: W + 110,
-          y: GROUND_Y - 96,
-          r: 13
-        });
+        powerups.push({ kind: pKind, x: W + 120, y: GROUND_Y - 96, r: 13 });
       }
 
       spawnTimer = cfg.spawnMin + Math.floor(Math.random() * (cfg.spawnMax - cfg.spawnMin));
@@ -530,7 +541,7 @@ export default {
       const cycle = (score % 900) / 900;
       let topCol = '#0ea5e9', botCol = '#bae6fd', hillCol = '#0284c7', isNight = false;
       if (cycle >= 0.33 && cycle < 0.66) {
-        topCol = '#7c3aed'; botCol = '#fb7185'; hillCol = '#4c1d95';
+        topCol = '#7c2d12'; botCol = '#fb7185'; hillCol = '#450a0a';
       } else if (cycle >= 0.66) {
         topCol = '#090d1a'; botCol = '#1e1b4b'; hillCol = '#172554'; isNight = true;
       }
@@ -552,7 +563,7 @@ export default {
 
       ctx.beginPath();
       ctx.arc(W - 92, 68, 26, 0, Math.PI * 2);
-      ctx.fillStyle = isNight ? '#e2e8f0' : '#fde047';
+      ctx.fillStyle = isNight ? '#e2e8f0' : (cycle >= 0.33 ? '#fb923c' : '#fde047');
       ctx.fill();
 
       ctx.fillStyle = hillCol;
@@ -568,11 +579,12 @@ export default {
       ctx.fill();
     };
 
+    // Desain MECHA-REX Garang (taring tajam, duri punggung merah, mata merah menyala)
     const drawDino = () => {
       const h = dino.ducking ? dino.duckH : dino.h;
-      const w = dino.ducking ? 50 : dino.w;
+      const w = dino.ducking ? 56 : dino.w;
       const topY = dino.y - h;
-      const legSwap = Math.floor(frame / 5) % 2 === 0;
+      const legSwap = Math.floor(frame / 4) % 2 === 0;
 
       ctx.save();
       if (dino.invuln > 0 && Math.floor(frame / 3) % 2 === 0) ctx.globalAlpha = 0.45;
@@ -581,7 +593,7 @@ export default {
         ctx.strokeStyle = '#22d3ee';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(dino.x + w / 2, topY + h / 2, Math.max(w, h) * 0.68, 0, Math.PI * 2);
+        ctx.arc(dino.x + w / 2, topY + h / 2, Math.max(w, h) * 0.7, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -590,102 +602,190 @@ export default {
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 5]);
         ctx.beginPath();
-        ctx.arc(dino.x + w / 2, topY + h / 2, Math.max(w, h) * 0.85, 0, Math.PI * 2);
+        ctx.arc(dino.x + w / 2, topY + h / 2, Math.max(w, h) * 0.88, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
       }
 
-      ctx.fillStyle = '#22c55e';
-      ctx.strokeStyle = '#052e16';
+      ctx.strokeStyle = '#05070d';
       ctx.lineWidth = 2.2;
 
       if (dino.ducking) {
+        // Pose nyeruduk brutal!
+        ctx.fillStyle = '#15803d';
         ctx.beginPath();
-        ctx.roundRect(dino.x, topY, w, h - 4, 6);
+        ctx.roundRect(dino.x, topY, w, h - 4, 4);
         ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#16a34a';
-        ctx.fillRect(dino.x + 8, dino.y - 6, 8, 6);
-        ctx.fillRect(dino.x + 26, dino.y - 6, 8, 6);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(dino.x + w - 15, topY + 6, 10, 5);
+
+        // Duri punggung merah
+        ctx.fillStyle = '#ef4444';
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(dino.x + 6 + i * 11, topY);
+          ctx.lineTo(dino.x + 11 + i * 11, topY - 7);
+          ctx.lineTo(dino.x + 16 + i * 11, topY);
+          ctx.fill();
+        }
+        // Mata merah garang
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(dino.x + w - 18, topY + 5, 14, 6);
+        ctx.fillStyle = '#ff2e2e';
+        ctx.fillRect(dino.x + w - 13, topY + 6, 8, 4);
+        // Gigi taring depan
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(dino.x + w - 8, topY + h - 8, 4, 5);
+        // Kaki
+        ctx.fillStyle = '#166534';
+        ctx.fillRect(dino.x + 10, dino.y - 6, 10, 6);
+        ctx.fillRect(dino.x + 30, dino.y - 6, 10, 6);
       } else {
-        ctx.fillStyle = '#16a34a';
+        // Ekor tebal berduri
+        ctx.fillStyle = '#166534';
         ctx.beginPath();
-        ctx.moveTo(dino.x, topY + 26);
-        ctx.lineTo(dino.x - 12, topY + 20);
-        ctx.lineTo(dino.x, topY + 38);
+        ctx.moveTo(dino.x + 2, topY + 26);
+        ctx.lineTo(dino.x - 16, topY + 18);
+        ctx.lineTo(dino.x - 10, topY + 32);
+        ctx.lineTo(dino.x + 2, topY + 40);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
-        ctx.fillStyle = '#22c55e';
-        ctx.beginPath();
-        ctx.roundRect(dino.x, topY + 14, 30, 26, 5);
-        ctx.fill(); ctx.stroke();
+        // Duri ekor & punggung neon merah
+        ctx.fillStyle = '#ef4444';
+        const spikes = [
+          [dino.x - 10, topY + 20],
+          [dino.x - 2, topY + 16],
+          [dino.x + 6, topY + 12],
+          [dino.x + 14, topY + 4]
+        ];
+        for (const [sx, sy] of spikes) {
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + 6);
+          ctx.lineTo(sx - 3, sy - 6);
+          ctx.lineTo(sx + 6, sy + 2);
+          ctx.closePath();
+          ctx.fill();
+        }
 
-        ctx.fillStyle = '#4ade80';
-        ctx.beginPath();
-        ctx.roundRect(dino.x + 12, topY, 28, 20, 5);
-        ctx.fill(); ctx.stroke();
-
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(dino.x + 24, topY + 5, 14, 6);
-        ctx.fillStyle = '#22d3ee';
-        ctx.fillRect(dino.x + 28, topY + 6, 8, 4);
-
-        ctx.fillStyle = '#bbf7d0';
-        ctx.fillRect(dino.x + 18, topY + 22, 10, 14);
-
+        // Badan kekar gelap-hijau + pelat baja
         ctx.fillStyle = '#15803d';
-        const l1 = dino.y < GROUND_Y ? 6 : (legSwap ? 10 : 4);
-        const l2 = dino.y < GROUND_Y ? 6 : (legSwap ? 4 : 10);
-        ctx.fillRect(dino.x + 5, dino.y - l1, 8, l1);
-        ctx.fillRect(dino.x + 18, dino.y - l2, 8, l2);
+        ctx.beginPath();
+        ctx.roundRect(dino.x, topY + 15, 34, 27, 4);
+        ctx.fill(); ctx.stroke();
+
+        // Perut pelat besi abu-abu
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(dino.x + 18, topY + 22, 13, 16);
+
+        // Cakar depan tajam
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(dino.x + 32, topY + 25, 7, 3);
+        ctx.fillRect(dino.x + 32, topY + 30, 6, 3);
+
+        // Kepala T-Rex besar & mengancam
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.moveTo(dino.x + 12, topY + 2);
+        ctx.lineTo(dino.x + 44, topY);
+        ctx.lineTo(dino.x + 46, topY + 12);
+        ctx.lineTo(dino.x + 26, topY + 15);
+        ctx.lineTo(dino.x + 42, topY + 20);
+        ctx.lineTo(dino.x + 14, topY + 22);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Gigi taring putih tajam
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(dino.x + 32, topY + 13); ctx.lineTo(dino.x + 34, topY + 18); ctx.lineTo(dino.x + 36, topY + 13);
+        ctx.moveTo(dino.x + 38, topY + 12); ctx.lineTo(dino.x + 40, topY + 18); ctx.lineTo(dino.x + 42, topY + 12);
+        ctx.fill();
+
+        // Visor mata merah menyala
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(dino.x + 24, topY + 4, 15, 6);
+        ctx.fillStyle = '#ff2e2e';
+        ctx.shadowColor = '#ff2e2e';
+        ctx.shadowBlur = 8;
+        ctx.fillRect(dino.x + 27, topY + 5, 10, 4);
+        ctx.shadowBlur = 0;
+
+        // Kaki berotot + cakar
+        ctx.fillStyle = '#14532d';
+        const l1 = dino.y < GROUND_Y ? 7 : (legSwap ? 11 : 4);
+        const l2 = dino.y < GROUND_Y ? 7 : (legSwap ? 4 : 11);
+        ctx.fillRect(dino.x + 5, dino.y - l1, 10, l1);
+        ctx.fillRect(dino.x + 20, dino.y - l2, 10, l2);
       }
       ctx.restore();
     };
 
     const drawObstacle = (o) => {
-      if (o.kind === 'building') {
+      if (o.kind === 'breakable') {
+        // GEDUNG RAPUH (BOLEH DITABRAK — Kuning Retak / Hazard Oranye)
         const bx = o.x;
         const by = o.y - o.h;
-        // Rangka gedung beton
-        ctx.fillStyle = o.color;
-        ctx.strokeStyle = '#080b12';
-        ctx.lineWidth = 2.4;
+        ctx.fillStyle = '#475569';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
         ctx.fillRect(bx, by, o.w, o.h);
         ctx.strokeRect(bx, by, o.w, o.h);
 
-        // Garis atap neon
-        ctx.fillStyle = o.winColor;
-        ctx.fillRect(bx, by, o.w, 4);
+        // Garis kuning-hitam di atas (tanda boleh dihancurkan)
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(bx, by, o.w, 6);
+        ctx.fillStyle = '#080b12';
+        for (let sx = 0; sx < o.w; sx += 10) {
+          ctx.fillRect(bx + sx, by, 5, 6);
+        }
 
-        // Jendela menyala
-        const cols = Math.max(2, Math.floor((o.w - 10) / 11));
-        const rows = Math.max(2, Math.floor((o.h - 14) / 13));
+        // Jendela redup / retak
+        const cols = Math.max(2, Math.floor((o.w - 8) / 10));
+        const rows = Math.max(2, Math.floor((o.h - 14) / 12));
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
-            const lit = (r + c + Math.floor(o.x / 20)) % 3 !== 0;
-            ctx.fillStyle = lit ? o.winColor : '#0f172a';
-            ctx.fillRect(bx + 6 + c * 11, by + 10 + r * 13, 6, 7);
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#fbbf24' : '#1e293b';
+            ctx.fillRect(bx + 5 + c * 10, by + 11 + r * 12, 6, 7);
           }
         }
-      } else if (o.kind === 'cactus') {
-        ctx.fillStyle = '#f43f5e';
-        ctx.strokeStyle = '#080b12';
-        ctx.lineWidth = 2;
+        // Garis retak diagonal
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bx + 4, by + 12);
+        ctx.lineTo(bx + o.w * 0.55, by + o.h * 0.52);
+        ctx.lineTo(bx + o.w - 4, by + o.h * 0.85);
+        ctx.stroke();
+      } else if (o.kind === 'hazard') {
+        // GEDUNG BAJA BERDURI (WAJIB DILOMPATI — Merah Neon)
         const bx = o.x;
         const by = o.y - o.h;
-        ctx.beginPath();
-        ctx.roundRect(bx, by, o.w, o.h, 5);
-        ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fda4af';
-        ctx.fillRect(bx + 5, by + 6, 4, o.h - 12);
-        if (o.arms === 2) {
-          ctx.fillStyle = '#fb7185';
-          ctx.fillRect(bx - 8, by + 12, 8, 12);
-          ctx.fillRect(bx + o.w, by + 16, 8, 12);
+        ctx.fillStyle = '#1e1b24';
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(bx, by, o.w, o.h);
+        ctx.strokeRect(bx, by, o.w, o.h);
+
+        // Paku energi merah di atap
+        ctx.fillStyle = '#f43f5e';
+        for (let sx = 2; sx < o.w - 4; sx += 9) {
+          ctx.beginPath();
+          ctx.moveTo(bx + sx, by);
+          ctx.lineTo(bx + sx + 4, by - 10);
+          ctx.lineTo(bx + sx + 8, by);
+          ctx.fill();
         }
+        // Strip peringatan merah menyala
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(bx + 4, by + 8, o.w - 8, 5);
+        ctx.fillRect(bx + 4, by + 22, o.w - 8, 5);
+
+        // Ikon ▲ di atas sebagai sinyal LOMPAT
+        ctx.fillStyle = '#f43f5e';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('▲', bx + o.w / 2, by - 14);
       } else {
+        // Drone / Pterodactyl Neon
         const flap = Math.sin(frame * 0.25 + o.phase) * 7;
         ctx.fillStyle = '#f97316';
         ctx.strokeStyle = '#080b12';
@@ -719,6 +819,10 @@ export default {
         if (dino.invuln > 0) dino.invuln--;
         if (dino.magnet > 0) dino.magnet--;
         if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - 0.08);
+        if (comboTimer > 0) {
+          comboTimer--;
+          if (comboTimer === 0) crushCombo = 0;
+        }
 
         speed = Math.min(cfg.maxSpeed, speed + cfg.accel);
         score += speed * 0.085;
@@ -729,10 +833,10 @@ export default {
         if (milestone > lastMilestone) {
           lastMilestone = milestone;
           sfx.milestone();
-          addFloat(dino.x + 30, dino.y - 70, `${milestone * 100}m!`, '#fde047');
+          addFloat(dino.x + 30, dino.y - 74, `${milestone * 100}m!`, '#fde047');
         }
 
-        const gravity = dino.ducking ? 1.35 : 0.72;
+        const gravity = dino.ducking ? 1.4 : 0.72;
         dino.vy += gravity;
         dino.y += dino.vy;
         if (dino.y >= GROUND_Y) {
@@ -745,7 +849,7 @@ export default {
         if (spawnTimer <= 0) spawnWave();
 
         const dh = dino.ducking ? dino.duckH : dino.h;
-        const dw = dino.ducking ? 46 : dino.w - 4;
+        const dw = dino.ducking ? 52 : dino.w - 4;
         const dBox = { x: dino.x + 4, y: dino.y - dh + 4, w: dw - 6, h: dh - 6 };
 
         for (let i = obstacles.length - 1; i >= 0; i--) {
@@ -753,7 +857,7 @@ export default {
           o.x -= speed * (o.kind === 'drone' ? 1.12 : 1);
           const oBox = o.kind === 'drone'
             ? { x: o.x + 4, y: o.y + 3, w: o.w - 8, h: o.h - 10 }
-            : { x: o.x + 3, y: o.y - o.h + 4, w: o.w - 6, h: o.h - 4 };
+            : { x: o.x + 2, y: o.y - o.h + 4, w: o.w - 4, h: o.h - 4 };
 
           const hit = dBox.x < oBox.x + oBox.w &&
                       dBox.x + dBox.w > oBox.x &&
@@ -761,43 +865,55 @@ export default {
                       dBox.y + dBox.h > oBox.y;
 
           if (hit) {
-            // Semua rintangan / bangunan LANGSUNG MELEDAK & HANCUR!
-            spawnBuildingDestruction(o);
+            spawnDestruction(o);
             obstacles.splice(i, 1);
 
+            if (o.kind === 'breakable') {
+              // AMAN DITABRAK — Kombo brutal & bonus skor!
+              smashedCount++;
+              crushCombo++;
+              comboTimer = 130;
+              const bonus = 25 * Math.min(5, crushCombo);
+              score += bonus;
+              smashedEl.textContent = smashedCount;
+              shake = Math.min(12, 6 + crushCombo);
+              sfx.crush(crushCombo);
+              addFloat(
+                dino.x + 30, dino.y - 68,
+                crushCombo > 1 ? `BRUTAL x${crushCombo}! +${bonus}` : `CRUSH! +${bonus}`,
+                '#facc15'
+              );
+              if (navigator.vibrate) navigator.vibrate(25);
+              continue;
+            }
+
+            // Bangunan HAZARD / DRONE (wajib dihindari)
             if (dino.shield > 0) {
               dino.shield = 0;
               dino.invuln = 36;
-              shake = 9;
+              shake = 10;
               hitstop = 2;
               sfx.shieldBreak();
-              score += 20;
-              addFloat(dino.x + 24, dino.y - 62, 'SHIELD SMASH!', '#22d3ee');
+              addFloat(dino.x + 28, dino.y - 64, 'SHIELD PECAH!', '#22d3ee');
               if (navigator.vibrate) navigator.vibrate(45);
               continue;
             }
 
             if (dino.invuln === 0) {
               hp = Math.max(0, hp - 1);
-              smashedCount++;
-              score += 15;
+              crushCombo = 0;
               updateHpUI();
-              shake = 14;
+              shake = 15;
               hitstop = 3;
               dino.invuln = 58;
-              addFloat(dino.x + 26, dino.y - 64, o.kind === 'building' ? 'BOOM! HANCUR!' : 'SMASH!', '#fb923c');
-              if (navigator.vibrate) navigator.vibrate(70);
-
+              addFloat(dino.x + 28, dino.y - 66, 'BAHAYA! -1 HP', '#f43f5e');
+              if (navigator.vibrate) navigator.vibrate(75);
               if (hp <= 0) {
                 endGame();
                 break;
               } else {
-                sfx.smash();
+                sfx.hurt();
               }
-            } else {
-              // Saat masih kebal, bangunan tetap hancur tanpa mengurangi HP lagi
-              sfx.smash();
-              shake = 7;
             }
             continue;
           }
@@ -809,7 +925,7 @@ export default {
           const c = coins[i];
           c.x -= speed;
           if (dino.magnet > 0) {
-            const dx = (dino.x + 20) - c.x;
+            const dx = (dino.x + 22) - c.x;
             const dy = (dino.y - dh / 2) - c.y;
             const dist = Math.hypot(dx, dy);
             if (dist < 190 && dist > 1) {
@@ -817,7 +933,7 @@ export default {
               c.y += (dy / dist) * 10;
             }
           }
-          if (Math.hypot(c.x - (dino.x + 20), c.y - (dino.y - dh / 2)) < c.r + 24) {
+          if (Math.hypot(c.x - (dino.x + 22), c.y - (dino.y - dh / 2)) < c.r + 24) {
             coinCount++;
             score += 10;
             sfx.coin();
@@ -832,7 +948,7 @@ export default {
           const p = powerups[i];
           p.x -= speed * 0.9;
           p.y += Math.sin(frame * 0.1) * 0.6;
-          if (Math.hypot(p.x - (dino.x + 20), p.y - (dino.y - dh / 2)) < p.r + 26) {
+          if (Math.hypot(p.x - (dino.x + 22), p.y - (dino.y - dh / 2)) < p.r + 26) {
             if (p.kind === 'heal') {
               hp = Math.min(maxHp, hp + 1);
               updateHpUI();
@@ -857,7 +973,6 @@ export default {
         }
 
         scoreEl.textContent = Math.floor(score);
-        coinsEl.textContent = coinCount;
       }
 
       // Render
@@ -871,7 +986,7 @@ export default {
 
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = '#f97316';
       ctx.fillRect(0, GROUND_Y, W, 3);
       ctx.fillStyle = '#1e293b';
       for (let x = -(groundScroll % 44); x < W; x += 44) {
@@ -910,7 +1025,6 @@ export default {
       for (const o of obstacles) drawObstacle(o);
       drawDino();
 
-      // Shockwaves ledakan
       for (let i = shockwaves.length - 1; i >= 0; i--) {
         const sw = shockwaves[i];
         sw.r += (sw.maxR - sw.r) * 0.22;
@@ -927,13 +1041,9 @@ export default {
       }
       ctx.globalAlpha = 1;
 
-      // Puing-puing bangunan berterbangan + pantulan tanah
       for (let i = debris.length - 1; i >= 0; i--) {
         const d = debris[i];
-        d.x += d.vx;
-        d.y += d.vy;
-        d.vy += 0.55; // gravitasi
-        d.rot += d.vrot;
+        d.x += d.vx; d.y += d.vy; d.vy += 0.55; d.rot += d.vrot;
         if (d.y + d.h / 2 >= GROUND_Y) {
           d.y = GROUND_Y - d.h / 2;
           d.vy *= -0.45;
@@ -955,7 +1065,6 @@ export default {
         }
       }
 
-      // Partikel api & asap
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.16; pt.life -= 0.035;
@@ -968,7 +1077,6 @@ export default {
       }
       ctx.globalAlpha = 1;
 
-      // Floating text
       for (let i = floatTexts.length - 1; i >= 0; i--) {
         const ft = floatTexts[i];
         ft.y -= 1.3; ft.life -= 0.025;
@@ -983,7 +1091,6 @@ export default {
       }
       ctx.globalAlpha = 1;
 
-      // Kilatan ledakan di layar
       if (flashAlpha > 0.01) {
         ctx.fillStyle = `rgba(254, 240, 138, ${flashAlpha})`;
         ctx.fillRect(0, 0, W, H);
