@@ -4,7 +4,7 @@
     "title": "Cyber Dino",
     "category": "Game",
     "icon": "🦖",
-    "desc": "Dino runner berwarna dengan double jump, siklus siang-malam, power-up, dan audio.",
+    "desc": "Dino runner berwarna dengan HP, ledakan kehancuran bangunan, double jump, dan audio.",
     "file": "./modules/cyberdino.js"
   },
   {
