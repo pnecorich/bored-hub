@@ -1,10 +1,21 @@
 const gridEl = document.getElementById('grid');
 const filterBarEl = document.getElementById('filter-bar');
 const searchInput = document.getElementById('search-input');
+const resultCountEl = document.getElementById('result-count');
 const statTotal = document.getElementById('stat-total');
 const statCat = document.getElementById('stat-cat');
-const recentWrap = document.getElementById('recent-wrap');
+const sysConn = document.getElementById('sys-conn');
+const sysCache = document.getElementById('sys-cache');
+const sysStorage = document.getElementById('sys-storage');
 const recentList = document.getElementById('recent-list');
+
+const netSub = document.getElementById('net-sub');
+const netLabel = document.getElementById('net-label');
+const heroTag = document.getElementById('hero-tag');
+const heroMode = document.getElementById('hero-mode');
+const heroClock = document.getElementById('hero-clock');
+const tickerTrack = document.getElementById('ticker-track');
+const toastEl = document.getElementById('toast');
 
 const viewerEl = document.getElementById('viewer');
 const viewerIconEl = document.getElementById('viewer-icon');
@@ -20,10 +31,60 @@ let modules = [];
 let activeCategory = 'Semua';
 let searchQuery = '';
 let currentModule = null;
+let toastTimer = null;
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 3200);
+}
+
+function updateNetworkUI(isInit = false) {
+  const online = navigator.onLine;
+  document.body.classList.toggle('state-online', online);
+  document.body.classList.toggle('state-offline', !online);
+
+  netLabel.textContent = online ? 'ONLINE' : 'OFFLINE';
+  netSub.textContent = online ? 'SYS // ONLINE SYNC' : 'SYS // OFFLINE CACHE';
+  sysConn.textContent = online ? 'ONLINE' : 'OFFLINE';
+  heroTag.textContent = online ? 'READY // ONLINE & CACHED' : 'SIAGA // MODE OFFLINE AKTIF';
+  heroMode.textContent = online ? 'LIVE' : 'CACHE';
+
+  if (!isInit) {
+    showToast(online ? '● Koneksi kembali ONLINE' : '▲ Koneksi terputus — beralih ke MODE OFFLINE');
+  }
+}
+
+function updateClock() {
+  const now = new Date();
+  heroClock.textContent = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+function updateStorageSize() {
+  let bytes = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
+  }
+  sysStorage.textContent = `${(bytes / 1024).toFixed(1)} KB`;
+}
 
 async function init() {
+  updateNetworkUI(true);
+  updateClock();
+  updateStorageSize();
+  setInterval(updateClock, 15000);
+
+  window.addEventListener('online', () => updateNetworkUI(false));
+  window.addEventListener('offline', () => updateNetworkUI(false));
+
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => { sysCache.textContent = 'AKTIF'; })
+      .catch(() => { sysCache.textContent = 'NONAKTIF'; });
+  } else {
+    sysCache.textContent = 'TIDAK DIDUKUNG';
   }
 
   try {
@@ -35,34 +96,30 @@ async function init() {
     renderFilters();
     renderRecent();
     renderGrid();
-  } catch (err) {
+  } catch {
     gridEl.innerHTML = `<p style="color:#f87171;font-family:monospace;">ERROR: Gagal memuat registry.json.</p>`;
   }
 }
 
 function getRecentIds() {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-  } catch {
-    return [];
-  }
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); }
+  catch { return []; }
 }
 
 function saveRecent(id) {
   const list = getRecentIds().filter(item => item !== id);
   list.unshift(id);
   localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 4)));
+  updateStorageSize();
   renderRecent();
 }
 
 function renderRecent() {
-  const ids = getRecentIds();
-  const items = ids.map(id => modules.find(m => m.id === id)).filter(Boolean);
+  const items = getRecentIds().map(id => modules.find(m => m.id === id)).filter(Boolean);
   if (!items.length) {
-    recentWrap.classList.add('hidden');
+    recentList.innerHTML = `<span class="muted-sm">Belum ada riwayat.</span>`;
     return;
   }
-  recentWrap.classList.remove('hidden');
   recentList.innerHTML = '';
   items.forEach(mod => {
     const btn = document.createElement('button');
@@ -102,9 +159,10 @@ function renderGrid() {
     return matchCat && matchQ;
   });
 
+  resultCountEl.textContent = `${list.length} MODUL`;
   gridEl.innerHTML = '';
   if (!list.length) {
-    gridEl.innerHTML = `<p style="color:#94a3b8;font-family:monospace;grid-column:1/-1;">Tidak ada modul yang cocok dengan "${searchQuery}".</p>`;
+    gridEl.innerHTML = `<p style="color:#94a3b8;font-family:monospace;grid-column:1/-1;">Tidak ada modul cocok dengan "${searchQuery}".</p>`;
     return;
   }
 
@@ -143,7 +201,7 @@ async function openModule(mod, code = 'MOD') {
     currentModule = imported.default;
     containerEl.innerHTML = '';
     currentModule.mount(containerEl);
-  } catch (err) {
+  } catch {
     containerEl.innerHTML = `<p style="color:#f87171;font-family:monospace;">Gagal memuat modul: ${mod.file}</p>`;
   }
 }
